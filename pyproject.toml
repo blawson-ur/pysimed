@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pysimed"
+version = "0.1.0"
+description = "Discrete-event simulation tools with animated visualizations"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["matplotlib>=3.7", "numpy", "scipy>=1.10"]
+
+[project.optional-dependencies]
+gif = ["pillow"]
+dev = ["pytest", "ruff", "mypy", "build", "twine"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pysimed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore:FigureCanvasAgg is non-interactive:UserWarning",
+]

@@ -1,0 +1,18 @@
+# pysimed
+
+Discrete-event simulation tools with animated visualizations.
+
+```python
+from pysimed import inorm, lehmer
+
+lehmer(a=13, m=31, seed=1, plot_delay=-1)     # step with the keyboard
+
+vals = inorm([0.1, 0.5, 0.9], mean=10, sd=2)  # inversion for the normal
+vals.ax_ecdf.plot([10, 10], [0.4, 0.6])       # draw on the plots afterward
+```
+
+In an interactive plot press `h` for the keys: arrows or ENTER to step,
+`j` to jump, `e` for the end, `q` to quit. The terminal works too: type
+`b`, `j 12`, `e`, `q`, ... and press ENTER (ENTER alone steps forward).
+
+See `DEVIATIONS.md` for where the port intentionally differs from R.
