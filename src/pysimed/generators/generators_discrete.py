@@ -1,9 +1,11 @@
 # use scipy for R-style quantile inversion via ppf function
 # https://docs.scipy.org/doc/scipy/reference/stats.html#discrete-distributions
-from scipy.stats import binom, \
-                        geom, \
-                        nbinom, \
-                        poisson
+#
+# scipy is NOT imported at the top of this module: each generator imports the
+# distribution it needs when it is called (loading scipy.stats takes about
+# 0.3 s). For the generators still to be written, the scipy names are:
+#       R's binom, geom, nbinom, pois -> binom, geom, nbinom, poisson
+# (scipy's geom counts trials, so use geom(p, loc = -1) to match R's qgeom)
 
 from .generators import rng, _generate_uniforms
 from ..utils._error_checks import _check_type, _check_range
@@ -46,6 +48,10 @@ def vbinom(n:          int,
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
+
+    # scipy is imported here, only when a variate is actually inverted: loading
+    # it takes about 0.3 s, which seeding and drawing U(0,1) values don't need
+    from scipy.stats import binom
 
     # use scipy.stat's binom.ppf (percent point function) a la R's qunif:
     # https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html

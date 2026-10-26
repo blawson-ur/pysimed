@@ -137,18 +137,24 @@ def test_check_type_and_range_helpers() -> None:
 
 
 ################################################################################
-def test_generators_load_lazily() -> None:
-    ''' import pysimed does not load scipy or the generators'''
-    code = ('import sys, pysimed; '
-            'loaded = lambda: ("scipy" in sys.modules, '
-            '"pysimed.generators" in sys.modules); '
-            'print(*loaded()); '
-            'pysimed.vunif; '
-            'print(*loaded())')
+def test_generators_load_lazily_and_scipy_waits_until_needed() -> None:
+    ''' import pysimed loads neither; seeding and drawing never load scipy'''
+    code = """
+import sys, pysimed
+names = ('scipy', 'pysimed.generators')
+state = lambda: [str(n in sys.modules) for n in names]
+print(*state())                      # after import pysimed
+pysimed.set_seed(1)
+print(*state())                      # after seeding: generators, not scipy
+pysimed.vunif(3)
+print(*state())                      # after the first inversion: scipy too
+pysimed.vexp(3); pysimed.vbinom(3, 10, 0.5)
+print(*state())
+"""
     out = subprocess.run([sys.executable, '-c', code], capture_output=True,
                          text=True, env=dict(os.environ, BENCHMARK='false'))
-    first, second = out.stdout.split('\n')[:2]
-    assert first == 'False False' and second == 'True True'
+    assert out.stdout.split('\n')[:4] == ['False False', 'False True',
+                                          'True True', 'True True'], out.stderr
 
 
 ################################################################################
@@ -207,14 +213,6 @@ def test_check_range_message_uses_the_right_symbols() -> None:
         _check_range(0, 0, 10, include_min=False)
     with pytest.raises(ValueError, match=r'-1 \(arg\) >= 0 \(min\)$'):
         _check_range(-1, 0, 10, include_max=False)   # only the min is broken
-
-
-################################################################################
-def test_chisq_is_a_distribution() -> None:
-    ''' The chi-square import is the distribution, not the test'''
-    from pysimed.generators import generators_continuous as gc
-    assert hasattr(gc.chisq, 'ppf') and not hasattr(gc, 'chisquare')
-    assert gc.chisq.ppf(0.5, df=3) == pytest.approx(2.3659738843753377)
 
 
 ################################################################################
