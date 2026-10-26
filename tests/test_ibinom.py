@@ -200,6 +200,7 @@ def test_equal_variates_stack_downward_from_the_axis() -> None:
     ''' Three variates of 3 sit at y = 0, -d, -2d on the axis'''
     out = ibinom([0.5, 0.55, 0.6], 7, 0.4, show=4)
     ys = sorted((float(y) for c in out.ax_cdf.collections
+                 if len(c.get_facecolor()) == 0      # the outline circles
                  for x, y in c.get_offsets() if x == 3 and y <= 1e-12),
                 reverse=True)
     assert len(ys) == 3 and ys[0] == 0
@@ -251,9 +252,14 @@ def test_a_spike_taller_than_the_plot_is_cut_with_dots() -> None:
     ''' One variate's spike (1.0) exceeds the plot's top: stop short'''
     out = ibinom([0.5], 7, 0.4, show=2)
     top = out.ax_pdf.get_ylim()[1] / 1.04
-    dots = [t for t in out.ax_pdf.texts if t.get_text() == '...']
-    assert len(dots) == 1 and dots[0].get_rotation() == 90
-    assert dots[0].get_position()[1] == pytest.approx(0.95 * top)
+    dots = [c for c in out.ax_pdf.collections if len(c.get_offsets()) == 3]
+    assert len(dots) == 1                         # three continuation dots
+    xs, ys = dots[0].get_offsets()[:, 0], dots[0].get_offsets()[:, 1]
+    assert xs.tolist() == [3, 3, 3]               # exactly over the spike
+    assert ys[0] > 0.95 * top and ys[0] < ys[1] < ys[2]   # stacked upward
+    spike = [c for c in out.ax_pdf.collections
+             if c.get_linewidths()[0] == pytest.approx(3.0)][0]
+    assert spike.get_segments()[0][1][1] == pytest.approx(0.95 * top)
     assert top == pytest.approx(1.5 * binom.pmf(range(8), 7, 0.4).max())
 
 

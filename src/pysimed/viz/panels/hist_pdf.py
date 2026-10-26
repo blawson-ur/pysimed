@@ -5,7 +5,8 @@ from typing import Any
 
 from matplotlib.axes import Axes
 
-from pysimed.viz.panels._axes_util import clip_to_range, decorate
+from pysimed.viz.panels._axes_util import (clip_to_range,
+                                           continuation_dots, decorate)
 from pysimed.viz.panels.base import Panel
 
 
@@ -40,9 +41,9 @@ class HistPdfPanel(Panel):
                 if d > top:           # bar cut off: dots show it goes on
                     lo, hi = max(lo, state.from_x), min(hi, state.to_x)
                     if hi > lo:
-                        ax.text((lo + hi) / 2, top, '...', rotation=90,
-                                ha='center', va='bottom', clip_on=False,
-                                color=state.sample_color, fontsize=12,
-                                fontweight='bold')
+                        # closer than for a pmf spike, so the dots read as
+                        # belonging to this bar, not the histogram above
+                        continuation_dots(ax, (lo + hi) / 2, top,
+                                          state.sample_color, top, gap=4.5)
         ax.plot(state.pdf_x, state.pdf_y, color=state.population_color,
                 linewidth=2, zorder=3)

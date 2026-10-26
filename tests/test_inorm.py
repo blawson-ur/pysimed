@@ -315,9 +315,12 @@ def test_a_tall_bar_is_cut_off_at_the_top_with_dots(
     box = tall[0].get_clip_box()
     y1 = ax.transData.inverted().transform([[0, box.y1]])[0, 1]
     assert y1 == pytest.approx(top)               # but is cut off at the top
-    dots = [t for t in ax.texts if t.get_text() == '...']
-    assert len(dots) == 1 and dots[0].get_rotation() == 90
-    assert dots[0].get_position()[1] == pytest.approx(top)
+    dots = [c for c in ax.collections if len(c.get_offsets()) == 3]
+    assert len(dots) == 1                         # three continuation dots
+    xs, ys = dots[0].get_offsets()[:, 0], dots[0].get_offsets()[:, 1]
+    centre = tall[0].get_x() + tall[0].get_width() / 2
+    assert xs.tolist() == [centre] * 3            # exactly over the bar
+    assert ys[0] > top and ys[0] < ys[1] < ys[2]  # stacked above its cut-off
     assert out.ax_cdf is not ax                   # and a different pane
 
 

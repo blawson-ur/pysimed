@@ -8,9 +8,11 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import to_rgba
 
-from pysimed.viz.panels._axes_util import clip_to_range, decorate
+from pysimed.viz.panels._axes_util import (clip_to_range,
+                                           continuation_dots, decorate)
 from pysimed.viz.panels.base import Panel
-from pysimed.viz.panels.cdf_inversion import layout_cex, point_size
+from pysimed.viz.panels.cdf_inversion import (draw_dots, layout_cex,
+                                              point_size)
 
 STACK_PT: float = 3.4       # points between stacked variate dots (as in R)
 MAX_IN_STACK: int = 18      # R squeezes a stack taller than this many dots
@@ -102,8 +104,7 @@ class DiscreteCdfPanel(Panel):
                 color:   fill
                 outline: edge color
             '''
-            ax.scatter(xv, yv, s=size, facecolor=color, edgecolor=outline,
-                       zorder=4, clip_on=False)
+            draw_dots(ax, xv, yv, size, color, outline)
 
         def invert(y: float, xv: int, rank: int, color: Any, outline: Any,
                    line: Any, width: float) -> None:
@@ -190,9 +191,8 @@ class PmfPanel(Panel):
                           colors=state.sample_color, linewidth=3,
                           capstyle='round', zorder=2)
                 if cut:
-                    ax.text(xv, 0.95 * top, '...', rotation=90, ha='center',
-                            va='bottom', clip_on=False, fontsize=12,
-                            fontweight='bold', color=state.sample_color)
+                    continuation_dots(ax, xv, 0.95 * top, state.sample_color,
+                                      top)
         ax.scatter(state.xs, state.pmf_vals, s=12, color='black', zorder=4,
                    clip_on=False)
 

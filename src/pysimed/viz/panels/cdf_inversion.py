@@ -44,6 +44,31 @@ def point_size(n: int, n_plots: int = 1) -> float:
     return (7.5 * cex * layout_cex(n_plots)) ** 2
 
 
+################################################################################
+def draw_dots(ax:      Axes,
+              x:       Any,
+              y:       Any,
+              size:    float,
+              fill:    Any,
+              outline: Any
+             ) -> None:
+    ''' Draw inversion points the way R does: a small translucent solid dot
+    inside a hollow thin-lined circle, so what lies beneath still shows
+
+    Parameters:
+        ax:      the Axes (the points are never clipped)
+        x:       x positions
+        y:       y positions
+        size:    marker area of the outline circle in points squared
+        fill:    color of the solid dot (with its transparency)
+        outline: color of the circle
+    '''
+    ax.scatter(x, y, s=size * 4 / 9, facecolor=fill, edgecolor='none',
+               zorder=4, clip_on=False)
+    ax.scatter(x, y, s=size, facecolor='none', edgecolor=outline,
+               linewidths=0.75, zorder=4, clip_on=False)
+
+
 class CdfInversionPanel(Panel):
     ''' Population cdf, with u values on the left and variates on the axis
 
@@ -84,13 +109,11 @@ class CdfInversionPanel(Panel):
             '''
             dash = dict(linestyle='--', linewidth=width, color=line,
                         clip_on=False, zorder=2)
-            dot = dict(s=size, facecolor=color, edgecolor=edge, zorder=4,
-                       clip_on=False)
-            ax.scatter([u_x], [y], **dot)
+            draw_dots(ax, [u_x], [y], size, color, edge)
             if state.min_q <= y <= state.max_q:
                 ax.plot([u_x, x], [y, y], **dash)
                 ax.plot([x, x], [y, 0], **dash)
-                ax.scatter([x], [0], **dot)
+                draw_dots(ax, [x], [0], size, color, edge)
             elif y > state.max_q:
                 ax.plot([u_x, state.to_x], [y, y], **dash)
             else:
@@ -105,10 +128,10 @@ class CdfInversionPanel(Panel):
             # inversion), so none appear beyond the dotted limits
             u_j, x_j = state.u[:i], state.x[:i]
             inside = (u_j >= state.min_q) & (u_j <= state.max_q)
-            dot = dict(s=size, facecolor=fill, edgecolor=state.sample_color,
-                       zorder=4, clip_on=False)
-            ax.scatter(np.full(i, u_x), u_j, **dot)
-            ax.scatter(x_j[inside], np.zeros(int(inside.sum())), **dot)
+            draw_dots(ax, np.full(i, u_x), u_j, size, fill,
+                      state.sample_color)
+            draw_dots(ax, x_j[inside], np.zeros(int(inside.sum())), size,
+                      fill, state.sample_color)
             first = i - 1
         else:
             first = 0

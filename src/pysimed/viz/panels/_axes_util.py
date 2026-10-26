@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.patches import Rectangle
 
@@ -42,6 +43,10 @@ def decorate(ax:     Axes,
     ax.set_xlabel('x', fontsize=10, labelpad=2)
     ax.set_ylabel(ylabel, fontsize=10, labelpad=4)
     ax.tick_params(labelsize=9)
+    # R draws the axes after the points, so tick labels stay legible on top
+    # of the (translucent) variate dots stacked below the horizontal axis
+    ax.xaxis.set_zorder(10)
+    ax.yaxis.set_zorder(10)
     dotted = dict(color='black', linestyle=':', linewidth=1, clip_on=False)
     if state.max_q < 1:
         ax.plot([hi] * 2, [0, y_max], **dotted)
@@ -77,3 +82,33 @@ def clip_to_range(ax:       Axes,
                     transform=ax.transData)
     for artist in artists:
         artist.set_clip_path(box)
+
+
+################################################################################
+def continuation_dots(ax:    Axes,
+                      x:     float,
+                      y:     float,
+                      color: Any,
+                      top:   float,
+                      gap:   float = 9.0
+                     ) -> None:
+    ''' Three dots stacked above a cut-off bar or spike: it goes on upward
+
+    R writes a rotated "...", which sits a little off to one side of its
+    anchor (the dots are at the text's baseline, not its middle). Markers are
+    centered exactly on x.
+
+    Parameters:
+        ax:    the Axes
+        x:     the x position of the bar or spike
+        y:     where the bar or spike was cut off
+        color: the dots' color
+        top:   the top of the plot, in data units (it sets the scale of the
+               vertical axis, which runs from -4% to 104% of it)
+        gap:   points between the cut-off and the first dot
+    '''
+    axes_pt = ax.get_position().height * ax.figure.get_figheight() * 72
+    per_pt = (1 + 2 * PAD) * top / axes_pt        # data units in one point
+    ys = y + per_pt * (gap + 3.6 * np.arange(3))
+    ax.scatter([x] * 3, ys, s=4, color=color, alpha=0.85, linewidths=0,
+               zorder=5, clip_on=False)
