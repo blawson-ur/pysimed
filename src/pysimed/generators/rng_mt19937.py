@@ -92,3 +92,22 @@ class rng:
         else:
             return cls._streams[which_stream].uniform(a,b)
 
+    ############################################################################
+    @classmethod
+    def uniforms(cls, n: int, which_stream: int = 0) -> numpy.ndarray:
+        ''' class-level method to generate n floating-point values uniformly
+            in [0,1) from one stream in a single call; the values (and the
+            state of the stream afterward) are exactly those of n successive
+            calls to uniform(0, 1, which_stream)
+        Parameters:
+            n: number of values to generate
+            which_stream: integer value of stream in [0, rng.num_streams() - 1]
+        Returns:
+            a numpy array of n uniformly generated floating point values
+        '''
+        if BENCHMARK:
+            # R's generator is called once per value, as in uniform()
+            return numpy.array([cls.uniform(0, 1, which_stream)
+                                for _ in range(n)])
+        return cls._streams[which_stream].uniform(0.0, 1.0, size = n)
+

@@ -14,6 +14,7 @@ from scipy.stats import binom
 
 import pysimed
 from pysimed import set_seed, vbinom, vexp, vunif
+from pysimed.generators.generators import _generate_uniforms
 from pysimed.generators.rng_mt19937 import BENCHMARK, rng
 from pysimed.utils._error_checks import _check_range, _check_type
 
@@ -139,9 +140,11 @@ def test_check_type_and_range_helpers() -> None:
 def test_generators_load_lazily() -> None:
     ''' import pysimed does not load scipy or the generators'''
     code = ('import sys, pysimed; '
-            'print("scipy" in sys.modules, "pysimed.generators" in sys.modules); '
+            'loaded = lambda: ("scipy" in sys.modules, '
+            '"pysimed.generators" in sys.modules); '
+            'print(*loaded()); '
             'pysimed.vunif; '
-            'print("scipy" in sys.modules, "pysimed.generators" in sys.modules)')
+            'print(*loaded())')
     out = subprocess.run([sys.executable, '-c', code], capture_output=True,
                          text=True, env=dict(os.environ, BENCHMARK='false'))
     first, second = out.stdout.split('\n')[:2]
@@ -172,8 +175,9 @@ def test_numpy_numbers_are_accepted() -> None:
 ################################################################################
 def test_wrong_types_raise_type_error_not_key_error() -> None:
     ''' Any wrong type, including an int for a bool, gives a TypeError'''
-    for obj, type_ in [(3, str), (1, bool), (0, bool), (2.5, int), ('a', float),
-                       (None, int), ([1], int), (np.int64(1), str)]:
+    for obj, type_ in [(3, str), (1, bool), (0, bool), (2.5, int),
+                       ('a', float), (None, int), ([1], int),
+                       (np.int64(1), str)]:
         with pytest.raises(TypeError):
             _check_type(obj, type_)
     with pytest.raises(TypeError):
@@ -238,3 +242,73 @@ def test_vbinom_messages_name_vbinom() -> None:
         vbinom(5, 10, 0.5, stream=999)
     with pytest.raises(ValueError, match=r'vbinom: must have 0 <= prob <= 1'):
         vbinom(5, 10, 1.5)
+
+
+################################################################################
+@pytest.mark.parametrize('seed, stream', [(1, 0), (123, 5), (2024, 127)])
+def test_one_call_draws_the_same_values_as_many(seed: int,
+                                                stream: int) -> None:
+    ''' rng.uniforms matches successive rng.uniform calls, state included'''
+    set_seed(seed)
+    one_by_one = [rng.uniform(0, 1, stream) for _ in range(500)]
+    after_loop = rng.uniform(0, 1, stream)
+    set_seed(seed)
+    at_once = rng.uniforms(500, stream)
+    assert at_once.tolist() == one_by_one
+    assert rng.uniform(0, 1, stream) == after_loop
+
+
+################################################################################
+def test_a_vector_draw_does_not_touch_other_streams() -> None:
+    ''' Drawing many values from one stream leaves the others alone'''
+    set_seed(9)
+    expected = vunif(3, stream=2)
+    set_seed(9)
+    vunif(1000, stream=1)
+    assert vunif(3, stream=2) == expected
+
+
+################################################################################
+def test_scalar_and_list_results_keep_their_types() -> None:
+    ''' n = 1 gives a float, n > 1 a list of floats'''
+    set_seed(4)
+    one, many = _generate_uniforms(1), _generate_uniforms(3)
+    assert type(one) is float
+    assert isinstance(many, list) and len(many) == 3
+    assert all(type(v) is float for v in many)
+
+
+################################################################################
+@pytest.mark.parametrize('antithetic', [False, True])
+def test_uniforms_never_reach_zero_or_one(monkeypatch: pytest.MonkeyPatch,
+                                          antithetic: bool) -> None:
+    ''' Exact 0.0 draws (and their reflection, 1.0) are pulled inside (0,1)
+
+    Parameters:
+        monkeypatch: pytest fixture used to force extreme draws
+        antithetic:  whether the variates are reflected (1 - u)
+    '''
+    extremes = np.array([0.0, 0.5, 1 - 2.0 ** -53])
+    monkeypatch.setattr(rng, 'uniforms', lambda n, which_stream=0: extremes)
+    u = _generate_uniforms(3, antithetic=antithetic)
+    assert all(0.0 < v < 1.0 for v in u)
+    assert u[1] == 0.5
+    assert sorted(u)[0] == 2.0 ** -53 and sorted(u)[-1] == 1 - 2.0 ** -53
+
+
+################################################################################
+def test_extreme_draws_give_valid_variates(monkeypatch: pytest.MonkeyPatch
+                                          ) -> None:
+    ''' Inversion stays finite and in range even for the extremes
+
+    Parameters:
+        monkeypatch: pytest fixture used to force extreme draws
+    '''
+    monkeypatch.setattr(rng, 'uniforms',
+                        lambda n, which_stream=0: np.array([0.0] * n))
+    for antithetic in (False, True):
+        assert all(math.isfinite(v) for v in vexp(3, antithetic=antithetic))
+        assert all(0 <= v <= 10 for v in vbinom(3, 10, 0.5,
+                                                antithetic=antithetic))
+        assert all(2.0 <= v <= 4.0 for v in vunif(3, 2.0, 4.0,
+                                                  antithetic=antithetic))
