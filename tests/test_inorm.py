@@ -318,3 +318,61 @@ def test_a_tall_bar_is_cut_off_at_the_top_with_dots(
     assert len(dots) == 1 and dots[0].get_rotation() == 90
     assert dots[0].get_position()[1] == pytest.approx(top)
     assert out.ax_cdf is not ax                   # and a different pane
+
+
+################################################################################
+def test_the_docs_decorator_fills_every_placeholder() -> None:
+    ''' help(inorm) shows the shared parameters and the examples'''
+    import pysimed
+    doc = pysimed.inorm.__doc__
+    assert '{' not in doc.replace('{k+1}', '')    # nothing left unfilled
+    for name in ('minPlotQuantile', 'showCDF', 'showPDF', 'showECDF',
+                 'maxInvPlotted', 'plotDelay', 'axes'):
+        assert f'{name}:' in doc
+    examples = doc[doc.index('Examples:'):]
+    assert examples.count('>>> ') > 15
+    assert 'inorm(vunif(10), 10, 2, show=7)' in examples
+    assert doctest_skips(examples) == 2           # the two that wait for keys
+
+
+################################################################################
+def doctest_skips(text: str) -> int:
+    ''' Count the examples marked to be skipped by the doctest run
+
+    Parameters:
+        text: a docstring
+    Returns:
+        how many lines carry "doctest: +SKIP" (int)
+    '''
+    return text.count('doctest: +SKIP')
+
+
+################################################################################
+def test_inversion_result_has_a_public_home() -> None:
+    ''' The class users receive is pysimed.InversionResult'''
+    import pickle
+
+    import pysimed
+    from pysimed import InversionResult
+    out = inorm(U, 10, 2, plot=False)
+    assert isinstance(out, InversionResult) and isinstance(out, list)
+    assert type(out) is pysimed.InversionResult
+    assert type(out).__module__ == 'pysimed'
+    assert str(type(out)) == "<class 'pysimed.InversionResult'>"
+    clone = pickle.loads(pickle.dumps(out))       # pickles by its public name
+    assert type(clone) is InversionResult and list(clone) == list(out)
+    assert clone.fig is None and clone.ax_cdf is None
+
+
+################################################################################
+def test_every_public_class_is_published_at_the_top() -> None:
+    ''' Classes in __all__ were marked @public, so they show as pysimed.X'''
+    import inspect
+
+    import pysimed
+    classes = [getattr(pysimed, name) for name in pysimed.__all__
+               if inspect.isclass(getattr(pysimed, name))]
+    assert classes                                # (InversionResult, so far)
+    for cls in classes:
+        assert cls.__module__ == 'pysimed', cls
+        assert getattr(pysimed, cls.__name__) is cls

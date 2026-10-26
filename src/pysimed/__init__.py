@@ -2,13 +2,16 @@
 from typing import Any
 
 from pysimed.rng.lehmer import lehmer
-from pysimed.variates import inorm
+from pysimed.variates import InversionResult, inorm
 
 # loaded on first use: importing them seeds the random number streams and
 # loads scipy, which a plain `import pysimed` should not pay for
 _GENERATORS: tuple[str, ...] = ('set_seed', 'vbinom', 'vexp', 'vunif')
 
-__all__ = ['inorm', 'lehmer', *_GENERATORS]
+# a class users receive is defined in a private module, marked @public (see
+# pysimed/_api.py), imported here, and listed in __all__ so that it is
+# pysimed.Name everywhere
+__all__ = ['InversionResult', 'inorm', 'lehmer', *_GENERATORS]
 __version__ = '0.1.0'
 
 

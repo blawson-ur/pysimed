@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from pysimed._api import public
 from pysimed._rcompat import make_hist, r_color
 from pysimed._validate import (check_bool, check_color, check_int, check_real,
                                is_num)
@@ -43,6 +44,7 @@ def resolve_u(u: Any) -> Any:
 
 
 ################################################################################
+@public
 class InversionResult(list):
     ''' The variates (a plain list) plus handles to the plot
 
