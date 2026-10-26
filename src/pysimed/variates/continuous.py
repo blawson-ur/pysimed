@@ -12,22 +12,22 @@ from pysimed.variates._inversion import (DRAW, InversionResult, resolve_u,
 
 
 @inversion_docs('pdf')
-def inorm(u:                 float | Sequence[float] | None | Any = DRAW,
-          mean:              float = 0,
-          sd:                float = 1,
-          min_plot_quantile: float = 0.01,
-          max_plot_quantile: float = 0.99,
-          plot:              bool = True,
-          show_cdf:          bool = True,
-          show_pdf:          bool = True,
-          show_ecdf:         bool = True,
-          show:              int | Sequence[int] | None = None,
-          max_inv_plotted:   int = 50,
-          plot_delay:        float = 0,
-          sample_color:      str = 'red3',
-          population_color:  str = 'grey',
-          show_title:        bool = True,
-          axes:              Sequence[Any] | None = None
+def inorm(u:               float | Sequence[float] | None | Any = DRAW,
+          mean:            float = 0,
+          sd:              float = 1,
+          minPlotQuantile: float = 0.01,
+          maxPlotQuantile: float = 0.99,
+          plot:            bool = True,
+          showCDF:         bool = True,
+          showPDF:         bool = True,
+          showECDF:        bool = True,
+          show:            int | Sequence[int] | None = None,
+          maxInvPlotted:   int = 50,
+          plotDelay:       float = 0,
+          sampleColor:     str = 'red3',
+          populationColor: str = 'grey',
+          showTitle:       bool = True,
+          axes:            Sequence[Any] | None = None
          ) -> InversionResult:
     ''' Visualize random variate generation for the normal distribution
 
@@ -38,8 +38,8 @@ def inorm(u:                 float | Sequence[float] | None | Any = DRAW,
 
     Parameters:
         {shared}
-        mean:              mean of the distribution
-        sd:                standard deviation of the distribution
+        mean:            mean of the distribution
+        sd:              standard deviation of the distribution
     Returns:
         the normal variates, with attributes fig, ax_cdf, ax_pdf and ax_ecdf
         for drawing on the plots afterward (InversionResult, a list)
@@ -47,13 +47,13 @@ def inorm(u:                 float | Sequence[float] | None | Any = DRAW,
     u = check_u(resolve_u(u))
     check_real(mean, 'mean')
     check_real(sd, 'sd', minex=0)
-    check_quants(min_plot_quantile, max_plot_quantile, 'min_plot_quantile',
-                 'max_plot_quantile', minex=0, maxex=1)
+    check_quants(minPlotQuantile, maxPlotQuantile, 'minPlotQuantile',
+                 'maxPlotQuantile', minex=0, maxex=1)
     return run_inversion(
         norm_distribution(mean, sd), u,
-        min_plot_quantile=min_plot_quantile,
-        max_plot_quantile=max_plot_quantile, plot=plot, show_cdf=show_cdf,
-        show_pdf=show_pdf, show_ecdf=show_ecdf, show=show,
-        max_inv_plotted=max_inv_plotted, plot_delay=plot_delay,
-        sample_color=sample_color, population_color=population_color,
-        show_title=show_title, axes=axes)
+        min_plot_quantile=minPlotQuantile,
+        max_plot_quantile=maxPlotQuantile, plot=plot, show_cdf=showCDF,
+        show_pdf=showPDF, show_ecdf=showECDF, show=show,
+        max_inv_plotted=maxInvPlotted, plot_delay=plotDelay,
+        sample_color=sampleColor, population_color=populationColor,
+        show_title=showTitle, axes=axes)

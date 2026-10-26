@@ -5,7 +5,7 @@ Discrete-event simulation tools with animated visualizations.
 ```python
 from pysimed import inorm, lehmer
 
-lehmer(a=13, m=31, seed=1, plot_delay=-1)     # step with the keyboard
+lehmer(a=13, m=31, seed=1, plotDelay=-1)     # step with the keyboard
 
 vals = inorm([0.1, 0.5, 0.9], mean=10, sd=2)  # inversion for the normal
 vals.ax_ecdf.plot([10, 10], [0.4, 0.6])       # draw on the plots afterward

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-import random
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -27,21 +26,23 @@ DRAW: _Draw = _Draw()
 
 
 def resolve_u(u: Any) -> Any:
-    ''' Replace the DRAW marker with a single uniform(0,1) value
+    ''' Replace the DRAW marker with one U(0,1) value from the package RNG
+
+    This is R's default u = runif(1), drawn here from stream 0 of the
+    package's generator (see set_seed), so it is reproducible once seeded.
 
     Parameters:
         u: the user's argument
     Returns:
-        the argument, or [random.random()] if u is DRAW (list or the input)
+        the argument, or [vunif(1)] if u is DRAW (list or the input)
     '''
     if isinstance(u, _Draw):
-        value = random.random()
-        while value == 0.0:
-            value = random.random()
-        return [value]
+        from pysimed.generators import vunif
+        return [vunif(1)]
     return u
 
 
+################################################################################
 class InversionResult(list):
     ''' The variates (a plain list) plus handles to the plot
 
@@ -116,8 +117,8 @@ class InversionState:
     population_color: str
 
 
-def run_inversion(dist:             Distribution,
-                  u:                list[float] | None,
+def run_inversion(dist:              Distribution,
+                  u:                 list[float] | None,
                   *,
                   min_plot_quantile: float,
                   max_plot_quantile: float,
@@ -155,20 +156,20 @@ def run_inversion(dist:             Distribution,
     Returns:
         the variates, with handles to the figure and axes (InversionResult)
     '''
-    for flag, name in ((plot, 'plot'), (show_cdf, 'show_cdf'),
-                       (show_pdf, 'show_pdf'), (show_ecdf, 'show_ecdf'),
-                       (show_title, 'show_title')):
+    for flag, name in ((plot, 'plot'), (show_cdf, 'showCDF'),
+                       (show_pdf, 'showPDF'), (show_ecdf, 'showECDF'),
+                       (show_title, 'showTitle')):
         check_bool(flag, name)
-    check_int(max_inv_plotted, 'max_inv_plotted', min=3)
+    check_int(max_inv_plotted, 'maxInvPlotted', min=3)
     if not is_num(plot_delay) or (plot_delay < 0 and plot_delay != -1):
-        raise ValueError("'plot_delay' must be a numeric value (in secs) "
+        raise ValueError("'plotDelay' must be a numeric value (in secs) "
                          '>= 0 or -1')
     if plot_delay > 5:
-        warnings.warn(f"'plot_delay' of {plot_delay}s may give undesirably "
+        warnings.warn(f"'plotDelay' of {plot_delay}s may give undesirably "
                       'long time between plots', stacklevel=3)
     if plot:                 # matplotlib is only needed when plotting
-        check_color(sample_color, 'sample_color')
-        check_color(population_color, 'population_color')
+        check_color(sample_color, 'sampleColor')
+        check_color(population_color, 'populationColor')
     sample_color, population_color = r_color(sample_color), \
         r_color(population_color)
 
@@ -188,7 +189,7 @@ def run_inversion(dist:             Distribution,
     if not plot:
         return InversionResult(values)
     if not (cdf_on or pdf_on or ecdf_on):
-        warnings.warn('ignoring plot since show_cdf, show_pdf and show_ecdf '
+        warnings.warn('ignoring plot since showCDF, showPDF and showECDF '
                       'are all False', stacklevel=3)
         return InversionResult(values)
 

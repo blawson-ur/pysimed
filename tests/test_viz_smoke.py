@@ -40,7 +40,7 @@ def test_final_frame_renders(args: dict[str, int], tmp_path: Path) -> None:
         args:     lehmer keyword arguments a, m and seed
         tmp_path: pytest temporary directory for the saved image
     '''
-    out = lehmer(**args, plot_delay=0)
+    out = lehmer(**args, plotDelay=0)
     assert out
     plt.gcf().savefig(tmp_path / 'f.png')
     plt.close('all')
@@ -65,7 +65,7 @@ def test_interactive_keys_quit(monkeypatch: pytest.MonkeyPatch) -> None:
         orig(self, *a, **kw, key_source=['enter', 'enter', 'q'])
 
     monkeypatch.setattr(pl.Player, '__init__', patched)
-    assert len(lehmer(plot_delay=-1)) == 3
+    assert len(lehmer(plotDelay=-1)) == 3
     plt.close('all')
 
 
@@ -91,7 +91,7 @@ def test_interactive_back_jump_end(monkeypatch: pytest.MonkeyPatch) -> None:
         seen.append(self)
 
     monkeypatch.setattr(pl.Player, '__init__', patched)
-    out = lehmer(plot_delay=-1)
+    out = lehmer(plotDelay=-1)
     assert seen[0].i == 30 and len(out) == 30     # e -> end of the period
     plt.close('all')
 
@@ -128,7 +128,7 @@ def test_text_fits_boxes_at_min_size(scale: float) -> None:
     Parameters:
         scale: window size as a fraction of the default 7x5 inches
     '''
-    lehmer(5, 211, 7, plot_delay=0, num_steps=60)
+    lehmer(5, 211, 7, plotDelay=0, numSteps=60)
     fig = plt.gcf()
     _resize(fig, 7 * scale, 5 * scale)
     assert _unfit_boxes(fig) == []
@@ -137,7 +137,7 @@ def test_text_fits_boxes_at_min_size(scale: float) -> None:
 
 def test_min_size_enforced_and_aspect_kept() -> None:
     ''' A window dragged too small snaps back to the minimum size'''
-    lehmer(plot_delay=0, num_steps=5)
+    lehmer(plotDelay=0, numSteps=5)
     fig = plt.gcf()
     _resize(fig, 2, 1)
     w, h = fig.get_size_inches()
@@ -147,7 +147,7 @@ def test_min_size_enforced_and_aspect_kept() -> None:
 
 def test_markers_scale_with_window() -> None:
     ''' Dot area follows the square of the window scale'''
-    lehmer(plot_delay=0, num_steps=5)
+    lehmer(plotDelay=0, numSteps=5)
     fig = plt.gcf()
     coll = fig.axes[-1].collections[0]
     full = coll.get_sizes()[0]
@@ -178,6 +178,6 @@ def test_interactive_steps_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
         seen.append(self)
 
     monkeypatch.setattr(pl.Player, '__init__', patched)
-    out = lehmer(plot_delay=-1)
+    out = lehmer(plotDelay=-1)
     assert seen[0].i == 1 and len(out) == 1       # the jump was refused
     plt.close('all')

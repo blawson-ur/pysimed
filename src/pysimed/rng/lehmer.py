@@ -127,14 +127,14 @@ def _lehmer_state(i:           int,
                        seed_color if is_seed else other_color)
 
 
-def lehmer(a:          int = 13,
-           m:          int = 31,
-           seed:       int = 1,
-           animate:    bool = True,
-           num_steps:  int | None = None,
-           title:      str | None = None,
-           show_title: bool = True,
-           plot_delay: float = -1
+def lehmer(a:         int = 13,
+           m:         int = 31,
+           seed:      int = 1,
+           animate:   bool = True,
+           numSteps:  int | None = None,
+           title:     str | None = None,
+           showTitle: bool = True,
+           plotDelay: float = -1
           ) -> list[int]:
     ''' Generate (and optionally animate) a Lehmer pseudo-random sequence
 
@@ -145,20 +145,20 @@ def lehmer(a:          int = 13,
     any m, including cycles that do not contain the seed.
 
     Parameters:
-        a:          multiplier in [1, m-1]
-        m:          modulus, less than 1000; a prime is suggested
-        seed:       initial seed X_0 in [1, m-1]
-        animate:    display the visualization
-        num_steps:  steps to generate and animate, at most 10000; defaults
-                    to unbounded in interactive mode (plot_delay == -1,
-                    still limited to 10000 steps), otherwise one full period
-        title:      custom plot title; None uses the default title
-        show_title: whether to show a title at all
-        plot_delay: seconds between frames; -1 for interactive stepping
-                    (keys in the plot window, or commands typed in the
-                    terminal); 0 plots only the final step
+        a:         multiplier in [1, m-1]
+        m:         modulus, less than 1000; a prime is suggested
+        seed:      initial seed X_0 in [1, m-1]
+        animate:   display the visualization
+        numSteps:  steps to generate and animate, at most 10000; defaults to
+                   unbounded in interactive mode (plotDelay == -1, still
+                   limited to 10000 steps), otherwise one full period
+        title:     custom plot title; None uses the default title
+        showTitle: whether to show a title at all
+        plotDelay: seconds between frames; -1 for interactive stepping (keys in
+                   the plot window, or commands typed in the terminal); 0 plots
+                   only the final step
     Returns:
-        the values generated over num_steps steps, cycling through the
+        the values generated over numSteps steps, cycling through the
         period (list of int)
     '''
     check_int(m, 'm', min=1)
@@ -167,20 +167,20 @@ def lehmer(a:          int = 13,
                          'is found, returned and drawn)')
     check_int(a, 'a', min=1, max=m - 1)
     check_int(seed, 'seed', min=1, max=m - 1)
-    check_int(num_steps, 'num_steps', min=1, none_ok=True)
-    if num_steps is not None and num_steps > MAX_STEPS:
-        raise ValueError(f"'num_steps' must be at most {MAX_STEPS} (the "
+    check_int(numSteps, 'numSteps', min=1, none_ok=True)
+    if numSteps is not None and numSteps > MAX_STEPS:
+        raise ValueError(f"'numSteps' must be at most {MAX_STEPS} (the "
                          'cycle repeats every period)')
     if m % a == 0:
         raise ValueError("'a' cannot be a factor of 'm'")
     check_bool(animate, 'animate')
     check_str(title, 'title', none_ok=True)
-    check_bool(show_title, 'show_title')
-    if not is_num(plot_delay) or (plot_delay < 0 and plot_delay != -1):
-        raise ValueError("'plot_delay' must be a numeric value (in secs) "
+    check_bool(showTitle, 'showTitle')
+    if not is_num(plotDelay) or (plotDelay < 0 and plotDelay != -1):
+        raise ValueError("'plotDelay' must be a numeric value (in secs) "
                          ">= 0 or -1 (interactive mode)")
-    if plot_delay > 10:
-        print(f"'plot_delay' of {plot_delay}s may give undesirably long "
+    if plotDelay > 10:
+        print(f"'plotDelay' of {plotDelay}s may give undesirably long "
               'time between plots')
 
     cycle, clock, seed_idx = _lehmer_period(a, m, seed)
@@ -194,10 +194,10 @@ def lehmer(a:          int = 13,
     n = period
 
     steps: float
-    if num_steps is None:
-        steps = math.inf if (animate and plot_delay == -1) else period
+    if numSteps is None:
+        steps = math.inf if (animate and plotDelay == -1) else period
     else:
-        steps = num_steps
+        steps = numSteps
 
     if animate:
         # matplotlib is imported only when a visualization is requested
@@ -217,11 +217,11 @@ def lehmer(a:          int = 13,
                         clock=clock, seed_idx=seed_idx, plotted=plotted,
                         seed_color=scene.theme.seed,
                         other_color=scene.theme.result)
-        if show_title:
+        if showTitle:
             scene.set_title(title if title is not None else
                             f'Multiplicative Lehmer Generator(a = {a}, '
                             f'm = {m}, $x_0$ = {seed})')
-        player = Player(scene, frame, plot_delay=plot_delay, period=period,
+        player = Player(scene, frame, plot_delay=plotDelay, period=period,
                         step_cap=MAX_STEPS)
         steps = player.run(steps)
 

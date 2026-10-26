@@ -29,6 +29,15 @@ Where the Python port differs from the R code, and why.
 - `lehmer`: `num_steps` may be at most 10000 (ten times the longest possible
   cycle); an unbounded interactive run stops at 10000 steps.
 
+## Names
+- Parameters of the user-facing simEd-like functions use R's camelCase names
+  (`numSteps`, `plotDelay`, `minPlotQuantile`, `showCDF`, ...); internal and
+  private functions use snake_case. `respectLayout` is replaced by `axes`.
+
+- The generators' `asDict` argument (returns the uniforms with the variates, for
+  visualizing inversion) corresponds to `asList` in R's simEd; a Python dict
+  is returned in place of an R list.
+
 ## Different mechanism, same intent
 - `respectLayout` becomes `axes=`: pass one Axes per plot shown.
 - The console prompt becomes keys pressed in the plot window: next,
@@ -37,8 +46,8 @@ Where the Python port differs from the R code, and why.
   jump, `e` end, `h` help, `q` quit); each step is reported there. The R
   `latest` command is replaced by a status line showing `u -> x`, and the R
   console progress bar is dropped.
-- Default `u`: one uniform from Python's `random` for now (R: `runif(1)`).
-  To be replaced by the package's stream generators.
+- Default `u`: one value of `vunif(1)` (stream 0 of the package's generator,
+  reproducible after `set_seed`); R uses `runif(1)` from its own generator.
 - R color names (`red3`, `grey`, `gray50`, ...) are translated for matplotlib.
 - Histogram breaks reproduce R's `hist` rules (`fd`, then `scott`, then
   `sturges`, with `pretty()` break points) so plots look familiar.

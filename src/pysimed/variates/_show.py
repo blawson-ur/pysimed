@@ -15,7 +15,7 @@ def parse_show(show_bools: Sequence[bool],
     1 = third), or a binary sequence with one 0/1 entry per flag.
 
     Parameters:
-        show_bools: the individual flags, e.g., (show_cdf, show_pdf, show_ecdf)
+        show_bools: the individual flags, e.g., (showCDF, showPDF, showECDF)
         show:       None to keep the flags, an integer, or a binary sequence
     Returns:
         the flags to use (list of bool)

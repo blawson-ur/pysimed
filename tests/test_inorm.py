@@ -47,8 +47,8 @@ def test_default_plot_has_three_axes() -> None:
 @pytest.mark.parametrize('kwargs, shown', [
     (dict(show=5), (True, False, True)),
     (dict(show=[0, 1, 0]), (False, True, False)),
-    (dict(show_pdf=False), (True, False, True)),
-    (dict(show_cdf=False, show_ecdf=False), (False, True, False)),
+    (dict(showPDF=False), (True, False, True)),
+    (dict(showCDF=False, showECDF=False), (False, True, False)),
 ])
 def test_which_plots_show(kwargs: dict[str, Any],
                           shown: tuple[bool, bool, bool]) -> None:
@@ -71,16 +71,16 @@ def test_population_only() -> None:
 
 
 def test_many_values_use_quartile_lines() -> None:
-    ''' Past max_inv_plotted the cdf plot switches to quartile lines'''
+    ''' Past maxInvPlotted the cdf plot switches to quartile lines'''
     u = [(k + 0.5) / 80 for k in range(80)]
-    out = inorm(u, 0, 1, show=4, max_inv_plotted=20)
+    out = inorm(u, 0, 1, show=4, maxInvPlotted=20)
     dashed = [ln for ln in out.ax_cdf.lines if ln.get_linestyle() == '--']
     assert 0 < len(dashed) <= 2 * 6 + 2 * 5   # 5 quartiles + the latest
 
 
 def test_draw_on_returned_axes() -> None:
     ''' Users can annotate the plots in data coordinates (the ks example)'''
-    out = inorm(U, 10, 2, show_ecdf=True)
+    out = inorm(U, 10, 2, showECDF=True)
     before = len(out.ax_ecdf.lines)
     for x in (9.5, 10.0, 10.5):
         y = norm.cdf(x, 10, 2)
@@ -119,7 +119,7 @@ def test_interactive_keys_return_values_so_far(
         orig(self, *a, **kw, key_source=['enter', 'enter', 'q'])
 
     monkeypatch.setattr(pl.Player, '__init__', patched)
-    out = inorm(U, 10, 2, plot_delay=-1)
+    out = inorm(U, 10, 2, plotDelay=-1)
     assert out == pytest.approx(list(norm.ppf(U[:3], 10, 2)))
 
 
@@ -128,12 +128,12 @@ def test_interactive_keys_return_values_so_far(
     (dict(sd=0), "'sd' must be positive"),
     (dict(sd='a'), "'sd'"),
     (dict(mean=None), "'mean'"),
-    (dict(min_plot_quantile=0.9, max_plot_quantile=0.1), 'less than'),
-    (dict(min_plot_quantile=0), "'min_plot_quantile'"),
-    (dict(max_plot_quantile=1), "'max_plot_quantile'"),
-    (dict(max_inv_plotted=2), "'max_inv_plotted'"),
-    (dict(plot_delay=-2), "'plot_delay'"),
-    (dict(sample_color='notacolor', plot=True), "'sample_color'"),
+    (dict(minPlotQuantile=0.9, maxPlotQuantile=0.1), 'less than'),
+    (dict(minPlotQuantile=0), "'minPlotQuantile'"),
+    (dict(maxPlotQuantile=1), "'maxPlotQuantile'"),
+    (dict(maxInvPlotted=2), "'maxInvPlotted'"),
+    (dict(plotDelay=-2), "'plotDelay'"),
+    (dict(sampleColor='notacolor', plot=True), "'sampleColor'"),
     (dict(show=9), "'show'"),
     (dict(plot='yes'), "'plot'"),
 ])
@@ -159,7 +159,7 @@ def test_warns_when_nothing_to_show() -> None:
 
 def test_gridscene_resizes_with_minimum() -> None:
     ''' The stacked plots rescale, and the window cannot get too small'''
-    out = inorm(U, 10, 2, plot_delay=-1, show=7) if False else inorm(U, 10, 2)
+    out = inorm(U, 10, 2, plotDelay=-1, show=7) if False else inorm(U, 10, 2)
     fig = out.fig
     label = out.ax_cdf.yaxis.label
     full = label.get_fontsize()
@@ -169,3 +169,16 @@ def test_gridscene_resizes_with_minimum() -> None:
     fig.set_size_inches(1, 1)
     ResizeEvent('resize_event', fig.canvas)._process()
     assert fig.get_size_inches()[0] >= 5 * 0.6 - 1e-6
+
+
+################################################################################
+def test_default_u_comes_from_the_package_generator() -> None:
+    ''' Omitting u draws vunif(1) on stream 0, so it follows set_seed'''
+    from pysimed import set_seed, vunif
+    set_seed(5)
+    u = vunif(1)
+    set_seed(5)
+    out = inorm(mean=3, sd=2, plot=False)
+    assert out == pytest.approx([norm.ppf(u, 3, 2)])
+    set_seed(5)
+    assert inorm(mean=3, sd=2, plot=False) == out

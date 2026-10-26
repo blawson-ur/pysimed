@@ -11,7 +11,7 @@ from pysimed.rng.lehmer import _lehmer_period
 
 def test_default_full_period() -> None:
     ''' The default generator (13, 31, 1) has a full period of 30'''
-    out = lehmer(animate=False, num_steps=30)
+    out = lehmer(animate=False, numSteps=30)
     assert len(out) == 30
     assert out[:5] == [13, 14, 27, 10, 6] and out[-1] == 1
     assert sorted(out) == list(range(1, 31))
@@ -41,16 +41,16 @@ def test_period_one() -> None:
 
 
 def test_num_steps_wraps_and_truncates() -> None:
-    ''' num_steps shorter or longer than the period gives that many values'''
-    assert len(lehmer(8, 31, 1, animate=False, num_steps=12)) == 12
-    assert len(lehmer(animate=False, num_steps=3)) == 3
-    out = lehmer(8, 31, 1, animate=False, num_steps=10)
+    ''' numSteps shorter or longer than the period gives that many values'''
+    assert len(lehmer(8, 31, 1, animate=False, numSteps=12)) == 12
+    assert len(lehmer(animate=False, numSteps=3)) == 3
+    out = lehmer(8, 31, 1, animate=False, numSteps=10)
     assert out[:5] == out[5:]
 
 
 @pytest.mark.parametrize('kw', [
     dict(m=0), dict(a=31), dict(seed=0), dict(a=5, m=20), dict(m=1000),
-    dict(num_steps=0), dict(plot_delay=-2), dict(num_steps=10001),
+    dict(numSteps=0), dict(plotDelay=-2), dict(numSteps=10001),
 ])
 def test_validation_errors(kw: dict[str, Any]) -> None:
     ''' Each invalid argument raises ValueError or TypeError
@@ -79,7 +79,7 @@ def test_prime_modulus_is_needed_for_a_full_period() -> None:
 
 
 def test_step_limit() -> None:
-    ''' num_steps may be 10000 but not more'''
-    assert len(lehmer(13, 31, 1, animate=False, num_steps=10000)) == 10000
+    ''' numSteps may be 10000 but not more'''
+    assert len(lehmer(13, 31, 1, animate=False, numSteps=10000)) == 10000
     with pytest.raises(ValueError, match='at most 10000'):
-        lehmer(13, 31, 1, animate=False, num_steps=10001)
+        lehmer(13, 31, 1, animate=False, numSteps=10001)
