@@ -45,6 +45,21 @@ def inorm(u:               float | Sequence[float] | None | Any = DRAW,
         for drawing on the plots afterward (InversionResult, a list)
     Examples:
         {examples}
+        >>> # draw on the plots afterward: mark the Kolmogorov-Smirnov
+        >>> # statistic D, the biggest vertical gap between the ecdf and the
+        >>> # cdf, with segments of that height where it occurs (after R's
+        >>> # ks.test example, which used a fixed range of x for its own
+        >>> # random numbers)
+        >>> import numpy as np
+        >>> from scipy.stats import kstest, norm
+        >>> set_seed(54321)
+        >>> vals = inorm(vunif(10), 10, 2, showECDF=True)
+        >>> ks = kstest(vals, norm(10, 2).cdf)
+        >>> D = ks.statistic_sign * ks.statistic    # + if the ecdf is above
+        >>> x = ks.statistic_location + np.arange(-0.5, 0.51, 0.1)
+        >>> y = norm.cdf(x, 10, 2)
+        >>> _ = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
+        ...                         linewidth=2, clip_on=False)
     '''
     u = check_u(resolve_u(u))
     check_real(mean, 'mean')

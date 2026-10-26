@@ -376,3 +376,36 @@ def test_every_public_class_is_published_at_the_top() -> None:
     for cls in classes:
         assert cls.__module__ == 'pysimed', cls
         assert getattr(pysimed, cls.__name__) is cls
+
+
+################################################################################
+def test_the_ks_example_draws_where_the_biggest_gap_is() -> None:
+    ''' The documented overlay sits at the ecdf-cdf gap, wherever it falls'''
+    import numpy as np
+    from scipy.stats import kstest
+
+    import pysimed
+    from pysimed import set_seed, vunif
+    for seed in (54321, 1, 2, 3):                 # the gap moves with the data
+        set_seed(seed)
+        vals = inorm(vunif(10), 10, 2, showECDF=True)
+        ks = kstest(vals, norm(10, 2).cdf)
+        # the gap found by hand from the steps of the ecdf
+        xs, n = np.sort(vals), len(vals)
+        cdf = norm.cdf(xs, 10, 2)
+        above, below = np.arange(1, n + 1) / n - cdf, cdf - np.arange(n) / n
+        best = above.argmax() if above.max() >= below.max() else below.argmax()
+        assert ks.statistic_location == pytest.approx(xs[best])
+        before = len(vals.ax_ecdf.collections)
+        D = ks.statistic_sign * ks.statistic
+        x = ks.statistic_location + np.arange(-0.5, 0.51, 0.1)
+        y = norm.cdf(x, 10, 2)
+        drawn = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
+                                    linewidth=2, clip_on=False)
+        assert len(vals.ax_ecdf.collections) == before + 1
+        segs = np.array(drawn.get_segments())
+        assert segs[:, 0, 0].mean() == pytest.approx(ks.statistic_location)
+        assert np.allclose(segs[:, 1, 1] - segs[:, 0, 1], D)
+        plt.close('all')
+    doc = pysimed.inorm.__doc__
+    assert 'statistic_location' in doc and 'ax_cdf.axhline' in doc
