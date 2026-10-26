@@ -13,6 +13,7 @@ from scipy.stats import norm
 
 import pysimed.viz.player as pl
 from pysimed import inorm
+from pysimed.viz.panels.cdf_inversion import point_size
 
 U: list[float] = [0.12, 0.5, 0.93, 0.31, 0.77, 0.05, 0.64]
 
@@ -182,3 +183,138 @@ def test_default_u_comes_from_the_package_generator() -> None:
     assert out == pytest.approx([norm.ppf(u, 3, 2)])
     set_seed(5)
     assert inorm(mean=3, sd=2, plot=False) == out
+
+
+################################################################################
+def test_title_and_subtitle_share_a_size_and_sit_together() -> None:
+    ''' Both header lines are bold, the same size, and one line apart'''
+    out = inorm(U, 10, 2)
+    title, sub = out.scene._title_artist, out.scene._subtitle_artist
+    assert title.get_fontsize() == sub.get_fontsize()
+    assert title.get_fontweight() == sub.get_fontweight() == 'bold'
+    gap = title.get_position()[1] - sub.get_position()[1]
+    assert 0 < gap < 0.05                         # close, not far apart
+    assert title.get_position()[1] < 0.96         # and not jammed at the top
+
+
+################################################################################
+def test_dots_shrink_when_plots_share_the_window() -> None:
+    ''' R shrinks points by 0.83 for two stacked plots and 0.66 for three'''
+    one, two, three = (point_size(10, k) for k in (1, 2, 3))
+    assert one > two > three
+    assert (two / one) ** 0.5 == pytest.approx(0.83)
+    assert (three / one) ** 0.5 == pytest.approx(0.66)
+    assert point_size(10) == one                  # one plot is the default
+    out = inorm(U, 10, 2)                         # three plots
+    sizes = out.ax_cdf.collections[0].get_sizes()
+    assert sizes[0] < one
+
+
+################################################################################
+def test_plot_region_is_padded_like_r() -> None:
+    ''' The region extends 4% past the limits; the y axis is left of dots'''
+    lo, hi = norm.ppf([0.01, 0.99], 10, 2)
+    span = hi - lo
+    for ax in inorm(U, 10, 2).fig.axes:
+        assert ax.get_xlim() == pytest.approx((lo - 0.04 * span,
+                                               hi + 0.04 * span))
+        assert ax.spines['bottom'].get_bounds() == pytest.approx((lo, hi))
+    out = inorm(U, 10, 2, show=4)
+    assert out.ax_cdf.get_ylim() == pytest.approx((-0.04, 1.04))
+    assert out.ax_cdf.spines['left'].get_bounds() == pytest.approx((0, 1))
+    u_x = lo - 0.02 * span                        # where the u points sit
+    xs = {round(float(x), 9) for c in out.ax_cdf.collections
+          for x in c.get_offsets()[:, 0]}
+    assert round(u_x, 9) in xs                    # dots are inside the axes
+    assert out.ax_cdf.get_xlim()[0] < u_x < lo    # ... right of the y axis
+
+
+################################################################################
+def test_dotted_limits_show_at_both_quantiles() -> None:
+    ''' Dotted verticals mark the plotted quantile limits, as in R'''
+    lo, hi = norm.ppf([0.01, 0.99], 10, 2)
+    ax = inorm(U, 10, 2, show=4).ax_cdf
+    dotted = [ln.get_xdata()[0] for ln in ax.lines
+              if ln.get_linestyle() == ':']
+    assert sorted(dotted) == pytest.approx([lo, hi])
+    ax = inorm(U, 10, 2, show=4, minPlotQuantile=0.0001, maxPlotQuantile=0.5
+               ).ax_cdf
+    assert len([ln for ln in ax.lines if ln.get_linestyle() == ':']) == 2
+
+
+################################################################################
+def test_tick_labels_stay_close_and_the_histogram_hangs_behind_them() -> None:
+    ''' The labels keep a small gap; the variates hang from the axis'''
+    ax = inorm(U, 10, 2, show=4).ax_cdf
+    assert ax.xaxis.get_major_ticks()[0].get_pad() < 6
+    bars = [p for p in ax.patches if p.get_facecolor()[3] < 1]
+    assert bars and all(p.get_y() < 0 and p.get_y() + p.get_height() == 0
+                        for p in bars)         # top at the axis, then down
+    assert all(p.get_zorder() < ax.xaxis.get_ticklabels()[0].get_zorder()
+               for p in bars)                     # drawn behind the labels
+
+
+################################################################################
+def test_values_beyond_the_plotted_range_are_clipped() -> None:
+    ''' A variate past the quantile limit does not draw in the padding'''
+    out = inorm(U + [0.9995, 0.0002], 10, 2)      # two u beyond 0.99 / 0.01
+    out.fig.canvas.draw()
+    lo, hi = norm.ppf([0.01, 0.99], 10, 2)
+    for ax in (out.ax_pdf, out.ax_ecdf):
+        spans = []
+        for artist in list(ax.lines) + list(ax.patches):
+            box = artist.get_clip_box()
+            if box is not None:
+                x0, x1 = ax.transData.inverted().transform(
+                    [[box.x0, 0], [box.x1, 0]])[:, 0]
+                spans.append((round(float(x0), 6), round(float(x1), 6)))
+        assert (round(float(lo), 6), round(float(hi), 6)) in spans
+
+
+################################################################################
+@pytest.mark.parametrize('count', [10, 60])      # single lines, and quartiles
+def test_variate_dots_stay_inside_the_plotted_limits(count: int) -> None:
+    ''' No dot appears on the axis beyond the dotted quantile limits'''
+    from pysimed import set_seed, vunif
+    lo, hi = norm.ppf([0.01, 0.99], 10, 2)
+    set_seed(12345)
+    u = vunif(count - 2) + [0.0005, 0.9995]      # two beyond the limits
+    out = inorm(u, 10, 2, show=4, maxInvPlotted=50)
+    on_axis = [x for c in out.ax_cdf.collections
+               for x, y in c.get_offsets() if abs(y) < 1e-12]
+    assert on_axis                                # the in-range ones show
+    assert all(lo - 1e-9 <= x <= hi + 1e-9 for x in on_axis)
+    left_dots = [y for c in out.ax_cdf.collections
+                 for x, y in c.get_offsets() if x < lo - 0.015 * (hi - lo)]
+    assert len(left_dots) >= count                # every u keeps its dot
+
+
+################################################################################
+def test_a_tall_bar_is_cut_off_at_the_top_with_dots(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    ''' At step 1 one variate gives a bar taller than the pdf plot: clip it
+
+    The plot's height comes from all the variates, so while stepping a
+    young histogram can be taller; R cuts the bar off and adds "..." above.
+
+    Parameters:
+        monkeypatch: pytest fixture used to stop after the first step
+    '''
+    from pysimed import set_seed, vunif
+    orig = pl.Player.__init__
+    monkeypatch.setattr(pl.Player, '__init__', lambda self, *a, **kw:
+                        orig(self, *a, **kw, key_source=['q']))
+    set_seed(12345)
+    out = inorm(vunif(10), 0, 1, show=6, plotDelay=-1)
+    ax = out.ax_pdf
+    out.fig.canvas.draw()
+    top = ax.get_ylim()[1] / 1.04                 # the plot's top (pdfYMax)
+    tall = [b for b in ax.patches if b.get_height() > top]
+    assert len(tall) == 1                         # one variate: one tall bar
+    box = tall[0].get_clip_box()
+    y1 = ax.transData.inverted().transform([[0, box.y1]])[0, 1]
+    assert y1 == pytest.approx(top)               # but is cut off at the top
+    dots = [t for t in ax.texts if t.get_text() == '...']
+    assert len(dots) == 1 and dots[0].get_rotation() == 90
+    assert dots[0].get_position()[1] == pytest.approx(top)
+    assert out.ax_cdf is not ax                   # and a different pane

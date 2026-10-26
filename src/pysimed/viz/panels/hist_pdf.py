@@ -5,7 +5,7 @@ from typing import Any
 
 from matplotlib.axes import Axes
 
-from pysimed.viz.panels._axes_util import decorate
+from pysimed.viz.panels._axes_util import clip_to_range, decorate
 from pysimed.viz.panels.base import Panel
 
 
@@ -28,18 +28,21 @@ class HistPdfPanel(Panel):
         '''
         top = state.pdf_ymax
         decorate(ax, state, 'f(x)', top)
-        ax.set_ylim(0, top)
         if state.hist_edges is not None:
             edges, dens = state.hist_edges, state.hist_density
-            ax.bar(edges[:-1], dens, width=edges[1:] - edges[:-1],
-                   align='edge', facecolor=state.sample_color,
-                   edgecolor='black', linewidth=0.6, zorder=2)
+            bars = ax.bar(edges[:-1], dens, width=edges[1:] - edges[:-1],
+                          align='edge', facecolor=state.sample_color,
+                          edgecolor='black', linewidth=0.6, zorder=2)
+            # as in R, bars are cut off at the top of the plot; a cut-off bar
+            # gets "..." above it (next) to show that it continues upward
+            clip_to_range(ax, state, *bars.patches, ymin=-0.02 * top, ymax=top)
             for lo, hi, d in zip(edges[:-1], edges[1:], dens):
                 if d > top:           # bar cut off: dots show it goes on
                     lo, hi = max(lo, state.from_x), min(hi, state.to_x)
                     if hi > lo:
                         ax.text((lo + hi) / 2, top, '...', rotation=90,
                                 ha='center', va='bottom', clip_on=False,
-                                color=state.sample_color, fontsize=10)
+                                color=state.sample_color, fontsize=12,
+                                fontweight='bold')
         ax.plot(state.pdf_x, state.pdf_y, color=state.population_color,
                 linewidth=2, zorder=3)

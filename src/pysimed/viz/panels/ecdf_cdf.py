@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from matplotlib.axes import Axes
 
-from pysimed.viz.panels._axes_util import decorate
+from pysimed.viz.panels._axes_util import clip_to_range, decorate
 from pysimed.viz.panels.base import Panel
 
 
@@ -18,7 +18,7 @@ class EcdfPanel(Panel):
     '''
 
     xlim: tuple[float, float] | None = None
-    ylim: tuple[float, float] | None = (0, 1)
+    ylim: tuple[float, float] | None = None
 
     def draw(self, ax: Axes, state: Any) -> None:
         ''' Draw the cdf and, when there are variates, their ecdf
@@ -28,7 +28,6 @@ class EcdfPanel(Panel):
             state: the inversion state
         '''
         decorate(ax, state, 'F(x)', 1.0)
-        ax.set_ylim(0, 1)
         if not state.has_variates:
             ax.plot(state.grid_x, state.grid_cdf, color='black',
                     linewidth=2, solid_capstyle='butt')
@@ -39,7 +38,8 @@ class EcdfPanel(Panel):
                 linestyle='--', zorder=2)
         xs = np.sort(state.x[:state.i])
         ys = np.arange(1, len(xs) + 1) / len(xs)
-        ax.plot(np.r_[state.from_x, xs, state.to_x],
-                np.r_[0, ys, 1.0], drawstyle='steps-post',
-                color=state.sample_color, linewidth=3, zorder=3,
-                solid_capstyle='butt')
+        steps = ax.plot(np.r_[state.from_x, xs, state.to_x],
+                        np.r_[0, ys, 1.0], drawstyle='steps-post',
+                        color=state.sample_color, linewidth=3, zorder=3,
+                        solid_capstyle='butt')
+        clip_to_range(ax, state, *steps)

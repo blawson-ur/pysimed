@@ -181,3 +181,26 @@ def test_interactive_steps_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
     out = lehmer(plotDelay=-1)
     assert seen[0].i == 1 and len(out) == 1       # the jump was refused
     plt.close('all')
+
+
+################################################################################
+def test_lehmer_has_no_step_counter(monkeypatch: pytest.MonkeyPatch) -> None:
+    ''' lehmer shows its step in the equation, so no corner counter'''
+    orig = pl.Player.__init__
+    seen: list[pl.Player] = []
+
+    def patched(self: pl.Player, *a: Any, **kw: Any) -> None:
+        ''' Player.__init__ with scripted keys instead of a window
+
+        Parameters:
+            self: the Player being built
+            a:    positional arguments for Player.__init__
+            kw:   keyword arguments for Player.__init__
+        '''
+        orig(self, *a, **kw, key_source=['enter', 'enter'])
+        seen.append(self)
+
+    monkeypatch.setattr(pl.Player, '__init__', patched)
+    lehmer(plotDelay=-1)
+    assert seen[0].i == 3 and seen[0]._counter.get_text() == ''
+    plt.close('all')

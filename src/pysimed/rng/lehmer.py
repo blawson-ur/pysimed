@@ -222,7 +222,7 @@ def lehmer(a:         int = 13,
                             f'Multiplicative Lehmer Generator(a = {a}, '
                             f'm = {m}, $x_0$ = {seed})')
         player = Player(scene, frame, plot_delay=plotDelay, period=period,
-                        step_cap=MAX_STEPS)
+                        step_cap=MAX_STEPS, show_counter=False)
         steps = player.run(steps)
 
     # the seed is not the first number generated, so it goes last

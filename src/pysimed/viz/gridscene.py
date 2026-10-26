@@ -32,6 +32,9 @@ class GridScene(BaseScene):
     '''
 
     TOP:    float = 0.885    # top edge of the first plot (figure fraction)
+    HEADER_SIZE: float = 11.5    # the title and subtitle share one size
+    HEADER_PAD:  float = 0.012   # space between the first plot and its header
+    HEADER_GAP:  float = 0.034   # distance from the subtitle to the title
     BOTTOM: float = 0.21     # bottom edge of the last plot (with controls)
     BOTTOM_PLAIN: float = 0.09   # ... when no controls are shown
     GAP:    float = 0.095    # vertical gap between plots
@@ -91,7 +94,7 @@ class GridScene(BaseScene):
 
         Parameters:
             text:     the title (mathtext allowed)
-            subtitle: a smaller line between the title and the first plot
+            subtitle: a line of the same size between the title and the plot
         '''
         for t in (self._title_artist, self._subtitle_artist):
             if t is not None:
@@ -101,11 +104,13 @@ class GridScene(BaseScene):
             self._axes[0].set_title(text, fontweight='bold',
                                     fontsize=self.theme.title_size - 1)
             return
-        self._title_artist = self.fig.text(
-            0.5, 0.995, text, ha='center', va='top', fontweight='bold',
-            fontsize=self.theme.title_size)
+        y = self.TOP + self.HEADER_PAD
         if subtitle:
             self._subtitle_artist = self.fig.text(
-                0.5, self.TOP + 0.012, subtitle, ha='center', va='bottom',
-                fontweight='bold', fontsize=self.theme.font_small)
+                0.5, y, subtitle, ha='center', va='bottom',
+                fontweight='bold', fontsize=self.HEADER_SIZE)
+            y += self.HEADER_GAP
+        self._title_artist = self.fig.text(
+            0.5, y, text, ha='center', va='bottom', fontweight='bold',
+            fontsize=self.HEADER_SIZE)
         self._scale_text()

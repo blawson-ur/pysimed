@@ -138,3 +138,45 @@ def test_terminal_is_off_without_a_tty() -> None:
     p = Player(Scene([BlankPanel((0, 200, 0, 200))]), lambda i: i,
                plot_delay=-1)
     assert p._reader is None
+
+
+################################################################################
+def test_counter_shows_step_over_total_and_status_omits_the_step() -> None:
+    ''' The step count goes in a corner counter, not the status line'''
+    p, _ = make_player([], num_steps=100)
+    p.handle_key('j')
+    for digit in '21':
+        p.handle_key(digit)
+    p.handle_key('enter')
+    assert p._counter.get_text() == '21/100'
+    assert p._status.get_text() == 'value 210'    # only the function's text
+    assert p._counter.get_position()[0] > 0.9     # upper right corner
+    assert p._counter.get_position()[1] > 0.95
+    p.num_steps = float('inf')
+    p._redraw()
+    assert p._counter.get_text() == '21'          # unbounded: no total
+    assert p._status_text().startswith('step 21')  # the terminal keeps "step"
+
+
+################################################################################
+def test_the_counter_can_be_turned_off() -> None:
+    ''' show_counter = False leaves the corner empty'''
+    p = Player(Scene([BlankPanel((0, 200, 0, 200))]), lambda i: i,
+               plot_delay=-1, show_counter=False,
+               status_fn=lambda i: f'value {i * 10}')
+    p.num_steps = 50
+    p._make_ui()
+    p.handle_key('enter')
+    assert p._counter.get_text() == ''
+    assert p._status.get_text() == 'value 20'     # the rest is unchanged
+
+
+################################################################################
+def test_the_window_says_nothing_extra_when_the_run_finishes() -> None:
+    ''' The window keeps its last view and counter; no "finished" message'''
+    p, printed = make_player(['j 10', 'n'], num_steps=10)
+    p._poll_terminal()
+    assert p.done
+    assert p._status.get_text() == ''             # nothing in the window
+    assert p._counter.get_text() == '10/10'       # the counter stays
+    assert printed[-1] == 'finished at step 10'   # the terminal still says so

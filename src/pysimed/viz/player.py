@@ -43,7 +43,7 @@ TERMINAL_KEYS: dict[str, str] = {
     'n': 'right', 'next': 'right', 'b': 'left', 'back': 'left',
     'e': 'e', 'end': 'e', 'q': 'q', 'quit': 'q',
 }
-STATUS_Y: float = 0.085     # figure fractions: status line above the legend
+STATUS_Y: float = 0.07      # figure fractions: status line above the legend
 FOOTER_Y: float = 0.03
 
 
@@ -117,6 +117,8 @@ class Player:
         print_fn:        writes terminal messages (replaceable for tests)
         step_cap:        the most steps the user may reach, even when
                          num_steps is unbounded
+        show_counter:    show the step counter (e.g., 21/100) in the upper
+                         right corner of the window
     '''
 
     def __init__(self,
@@ -131,7 +133,8 @@ class Player:
                  terminal:        bool = True,
                  terminal_reader: Callable[[], str | None] | None = None,
                  print_fn:        Callable[[str], None] = print,
-                 step_cap:        float = math.inf
+                 step_cap:        float = math.inf,
+                 show_counter:    bool = True
                 ) -> None:
         self.scene:      BaseScene = scene
         self.frame_fn:   Callable[[int], Any] = frame_fn
@@ -141,6 +144,7 @@ class Player:
         self.status_fn:  Callable[[int], str] | None = status_fn
         self.key_source: Iterable[str] | None = key_source
         self.step_cap:   float = step_cap
+        self.show_counter: bool = show_counter
         self.i:          int = 1
         self.num_steps:  float = math.inf
         self.done:       bool = False
@@ -227,11 +231,20 @@ class Player:
                 self._buffer = ''
 
     # -- terminal input (line-based) -----------------------------------
+    def _detail_text(self) -> str:
+        ''' The function's extra status text for this step (str)'''
+        return self.status_fn(self.i) if self.status_fn else ''
+
+    def _counter_text(self) -> str:
+        ''' The step counter, e.g., "21/100" (or "21" if unbounded) (str)'''
+        if math.isinf(self.num_steps):
+            return f'{self.i}'
+        return f'{self.i}/{int(self.num_steps)}'
+
     def _status_text(self) -> str:
-        ''' The status line as plain text (str)'''
+        ''' The status as plain text, for the terminal (str)'''
         of = '' if math.isinf(self.num_steps) else f' of {int(self.num_steps)}'
-        extra = self.status_fn(self.i) if self.status_fn else ''
-        return f'step {self.i}{of}   {extra}'.rstrip()
+        return f'step {self.i}{of}   {self._detail_text()}'.rstrip()
 
     def _announce(self) -> None:
         ''' Report a change of step (or finishing) in the terminal'''
@@ -320,6 +333,8 @@ class Player:
             desc = fig.text(0, FOOTER_Y, label, ha='left', va='bottom',
                             color='0.35')
             self._footer.append((cap, desc))
+        self._counter = fig.text(0.985, 0.992, '', ha='right', va='top',
+                                 color='0.2')
         self._status = fig.text(0.5, STATUS_Y, '', ha='left', va='bottom',
                                 color='0.2')
         self._cursor = fig.text(0.5, STATUS_Y, '█', ha='left',
@@ -349,15 +364,16 @@ class Player:
     def _redraw(self) -> None:
         ''' Render the current step and refresh the on-figure texts'''
         self.scene.render(self.frame_fn(self.i))
-        of = '' if math.isinf(self.num_steps) else f' of {int(self.num_steps)}'
         tail = ''
         if self._jumping and not self.done:
             text = f'jump to step: {self._buffer}'
             tail = f'   (ENTER go, ESC cancel)  {self._message}'
         elif self.done:
-            text = f'finished at step {self.i}'
+            text = ''
         else:
-            text = f'{self._status_text()}   {self._message}'.rstrip()
+            text = f'{self._detail_text()}   {self._message}'.strip()
+        self._counter.set_text(self._counter_text()
+                               if self.show_counter else '')
         self._status.set_text(text)
         self._tail.set_text(tail)
         self._sync_blink()
@@ -384,7 +400,7 @@ class Player:
     def _rescale(self) -> None:
         ''' Scale the on-figure texts with the window and lay them out'''
         s = self.scene.scale
-        for t in (self._status, self._cursor, self._tail):
+        for t in (self._counter, self._status, self._cursor, self._tail):
             t.set_fontsize(9 * s)
         for cap, desc in self._footer:
             cap.set_fontsize(9 * s)

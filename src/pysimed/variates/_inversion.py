@@ -95,6 +95,7 @@ class InversionState:
         max_inv_plotted:  inversions drawn before switching to quartiles
         sample_color:     color of the random sample
         population_color: color of the population
+        n_plots:          how many plots share the window
     '''
     i:                int
     u:                Any
@@ -115,8 +116,10 @@ class InversionState:
     max_inv_plotted:  int
     sample_color:     str
     population_color: str
+    n_plots:          int
 
 
+################################################################################
 def run_inversion(dist:              Distribution,
                   u:                 list[float] | None,
                   *,
@@ -214,7 +217,8 @@ def run_inversion(dist:              Distribution,
                 pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,
                 min_q=min_plot_quantile, max_q=max_plot_quantile,
                 max_inv_plotted=max_inv_plotted, sample_color=sample_color,
-                population_color=population_color)
+                population_color=population_color,
+                n_plots=int(cdf_on) + int(pdf_on) + int(ecdf_on))
     uu = np.asarray([] if u is None else u, float)
     xx = np.asarray([] if x is None else x, float)
 
