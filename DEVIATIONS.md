@@ -38,6 +38,34 @@ Where the Python port differs from the R code, and why.
   visualizing inversion) corresponds to `asList` in R's simEd; a Python dict
   is returned in place of an R list.
 
+## Discrete i* functions (`ibinom`)
+- With many `u` values R's final-only plot is incomplete: it jumps straight to
+  the last step and so misses the variate dots drawn at earlier steps. Here
+  every step is drawn from its own state, so the final plot always shows all
+  the dots.
+- Stacks of equal variates are counted with dictionaries; R sizes arrays from
+  `qbinom(0.999)`, which an unbounded distribution's sample can exceed.
+- The dashed vertical stops at the bottom of the step's riser, F(x - 1), for
+  every minimum plotted value; R's index for it is only right when the
+  minimum is 0.
+- The ecdf is extended to the right end of the axis at its own last level; R's
+  extension segment used the largest variate (not 1) as its height.
+- R's odd `clip(-20, 1, ...)` before the variate stack is not reproduced.
+- `populationColor` defaults to `grey`, as in `ibinom`, not `PlotDiscrete`'s
+  `grey3`; `animateAll`, which nothing uses, is dropped.
+- `size` and `prob` follow `u` in R's argument order but are required, which
+  Python cannot express after a default, so they default to `None` and a
+  missing one raises `TypeError`.
+- The i* windows open larger the more plots they hold (5 x 6 inches for one,
+  5.4 x 7 for two, 5.8 x 8 for three); R always opens 5 x 6. Spacing (the
+  margins, header, gaps, legend) is in inches, so it does not stretch.
+- The plots are spaced so the stack of variate dots fits (a wider gap under
+  the cdf plot, or more room below it when it is the last plot).
+- The pmf plot's axes are `vals.ax_pdf`, shared with the continuous
+  functions' pdf plot.
+- Titles read `Binomial (n = 7, p = 0.4)`, without R's spaces inside the
+  parentheses (as for `inorm`).
+
 ## Different mechanism, same intent
 - `respectLayout` becomes `axes=`: pass one Axes per plot shown.
 - The console prompt becomes keys pressed in the plot window: next,

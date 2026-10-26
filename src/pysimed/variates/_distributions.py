@@ -51,3 +51,36 @@ def norm_distribution(mean: float, sd: float) -> Distribution:
     return Distribution(
         'normal', 'continuous', frozen.pdf, frozen.cdf, frozen.ppf,
         rf'Normal ($\mu$ = {fmt(mean)}, $\sigma$ = {fmt(sd)})')
+
+
+################################################################################
+def binom_distribution(size: int, prob: float) -> Distribution:
+    ''' The binomial distribution, via scipy.stats
+
+    R's qbinom(0, ...) is 0, while scipy's ppf(0) is -1 (one below the
+    support), so the quantile function is clamped there.
+
+    Parameters:
+        size: the number of trials
+        prob: the probability of success on each trial
+    Returns:
+        the specification for Binomial(size, prob) (Distribution)
+    '''
+    import numpy as np
+    from scipy.stats import binom
+    frozen = binom(n=size, p=prob)
+
+    def ppf(q: Any) -> Any:
+        ''' Quantile function with R's value at 0
+
+        Parameters:
+            q: probabilities in [0, 1]
+        Returns:
+            the smallest x with F(x) >= q, and 0 where q is 0 (array)
+        '''
+        q = np.asarray(q, float)
+        return np.where(q <= 0, 0.0, frozen.ppf(q))
+
+    return Distribution(
+        'binomial', 'discrete', frozen.pmf, frozen.cdf, ppf,
+        f'Binomial (n = {fmt(size)}, p = {fmt(prob)})')
