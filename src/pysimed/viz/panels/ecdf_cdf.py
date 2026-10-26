@@ -38,6 +38,7 @@ class EcdfPanel(Panel):
                 linestyle='--', zorder=2)
         xs = np.sort(state.x[:state.i])
         ys = np.arange(1, len(xs) + 1) / len(xs)
+        xs = np.clip(xs, state.from_x, state.to_x)  # keep steps going right
         steps = ax.plot(np.r_[state.from_x, xs, state.to_x],
                         np.r_[0, ys, 1.0], drawstyle='steps-post',
                         color=state.sample_color, linewidth=3, zorder=3,

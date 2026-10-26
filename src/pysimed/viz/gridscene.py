@@ -20,38 +20,47 @@ class GridScene(BaseScene):
     layout, resizing or scaling is done (R's respectLayout).
 
     Parameters:
-        panels:    the panels to show, top to bottom
-        figsize:   (width, height) in inches at scale 1
-        min_scale: smallest allowed window size, as a fraction of figsize
-        title:     optional figure title
-        subtitle:  optional smaller line under the title
-        theme:     colors and font sizes
-        fig:       an existing figure to draw into; a new one if None
-        axes:      one Axes per panel, supplied by the caller
-        controls:  leave room below the plots for a Player's legend
+        panels:       the panels to show, top to bottom
+        figsize:      (width, height) in inches at scale 1
+        min_scale:    smallest allowed window size, as a fraction of figsize
+        title:        optional figure title
+        subtitle:     optional smaller line under the title
+        theme:        colors and font sizes
+        fig:          an existing figure to draw into; a new one if None
+        axes:         one Axes per panel, supplied by the caller
+        controls:     leave room below the plots for a Player's legend
+        gap:          space between plots, in inches; default GAP
+        extra_bottom: more room below the last plot, in inches
     '''
 
-    TOP:    float = 0.885    # top edge of the first plot (figure fraction)
-    HEADER_SIZE: float = 11.5    # the title and subtitle share one size
-    HEADER_PAD:  float = 0.012   # space between the first plot and its header
-    HEADER_GAP:  float = 0.034   # distance from the subtitle to the title
-    BOTTOM: float = 0.21     # bottom edge of the last plot (with controls)
-    BOTTOM_PLAIN: float = 0.09   # ... when no controls are shown
-    GAP:    float = 0.095    # vertical gap between plots
-    LEFT:   float = 0.15
-    RIGHT:  float = 0.965
+    # distances in inches (at scale 1), so spacing does not stretch when the
+    # figure's size depends on how many plots it holds
+    TOP:          float = 0.69    # above the first plot (room for the header)
+    BOTTOM:       float = 1.26    # below the last plot, with controls
+    BOTTOM_PLAIN: float = 0.54    # ... when no controls are shown
+    GAP:          float = 0.57    # between plots
+    HEADER_SIZE:  float = 11.5    # the title and subtitle share one size
+    HEADER_PAD:   float = 0.072   # between the first plot and its header
+    HEADER_GAP:   float = 0.204   # from the subtitle to the title
+    LEFT:         float = 0.15    # figure fractions
+    RIGHT:        float = 0.965
+    STATUS_IN:    float = 0.42
+    FOOTER_IN:    float = 0.18
+    COUNTER_IN:   float = 0.048
 
     def __init__(self,
-                 panels:    Sequence[Panel],
+                 panels:       Sequence[Panel],
                  *,
-                 figsize:   tuple[float, float] = (5, 6),
-                 min_scale: float = 0.6,
-                 title:     str | None = None,
-                 subtitle:  str | None = None,
-                 theme:     Theme = DEFAULT_THEME,
-                 fig:       Figure | None = None,
-                 axes:      Sequence[Axes] | None = None,
-                 controls:  bool = True
+                 figsize:      tuple[float, float] = (5, 6),
+                 min_scale:    float = 0.6,
+                 title:        str | None = None,
+                 subtitle:     str | None = None,
+                 theme:        Theme = DEFAULT_THEME,
+                 fig:          Figure | None = None,
+                 axes:         Sequence[Axes] | None = None,
+                 controls:     bool = True,
+                 gap:          float | None = None,
+                 extra_bottom: float = 0.0
                 ) -> None:
         if axes is not None:
             if len(axes) < len(panels):
@@ -60,8 +69,9 @@ class GridScene(BaseScene):
             fig = axes[0].figure
         super().__init__(panels, figsize, min_scale, theme, fig,
                          managed=axes is None)
-        self._bottom:          float = self.BOTTOM if controls \
-            else self.BOTTOM_PLAIN
+        self._bottom:          float = (self.BOTTOM if controls
+                                        else self.BOTTOM_PLAIN) + extra_bottom
+        self._gap:             float = self.GAP if gap is None else gap
         self._title_artist:    Text | None = None
         self._subtitle_artist: Text | None = None
         if axes is None:
@@ -83,11 +93,23 @@ class GridScene(BaseScene):
         n = len(self._axes)
         if n == 0:
             return
-        h = (self.TOP - self._bottom - (n - 1) * self.GAP) / n
+        top = 1 - self.inches(self.TOP)
+        gap = self.inches(self._gap)
+        h = (top - self.inches(self._bottom) - (n - 1) * gap) / n
         for k, ax in enumerate(self._axes):
-            y0 = self.TOP - (k + 1) * h - k * self.GAP
+            y0 = top - (k + 1) * h - k * gap
             ax.set_position([self.LEFT, y0, self.RIGHT - self.LEFT, h])
+        self._place_title()
         self._scale_text()
+
+    def _place_title(self) -> None:
+        ''' Put the subtitle just above the first plot, the title above it'''
+        y = 1 - self.inches(self.TOP) + self.inches(self.HEADER_PAD)
+        if self._subtitle_artist is not None:
+            self._subtitle_artist.set_position((0.5, y))
+            y += self.inches(self.HEADER_GAP)
+        if self._title_artist is not None:
+            self._title_artist.set_position((0.5, y))
 
     def set_title(self, text: str, subtitle: str | None = None) -> None:
         ''' Set or replace the bold title (and optional subtitle)
@@ -104,13 +126,12 @@ class GridScene(BaseScene):
             self._axes[0].set_title(text, fontweight='bold',
                                     fontsize=self.theme.title_size - 1)
             return
-        y = self.TOP + self.HEADER_PAD
         if subtitle:
             self._subtitle_artist = self.fig.text(
-                0.5, y, subtitle, ha='center', va='bottom',
+                0.5, 0, subtitle, ha='center', va='bottom',
                 fontweight='bold', fontsize=self.HEADER_SIZE)
-            y += self.HEADER_GAP
         self._title_artist = self.fig.text(
-            0.5, y, text, ha='center', va='bottom', fontweight='bold',
+            0.5, 0, text, ha='center', va='bottom', fontweight='bold',
             fontsize=self.HEADER_SIZE)
+        self._place_title()
         self._scale_text()

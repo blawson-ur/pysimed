@@ -164,12 +164,13 @@ def test_gridscene_resizes_with_minimum() -> None:
     fig = out.fig
     label = out.ax_cdf.yaxis.label
     full = label.get_fontsize()
-    fig.set_size_inches(5 * 0.6, 6 * 0.6)
+    bw, bh = out.scene.base_size
+    fig.set_size_inches(bw * 0.6, bh * 0.6)
     ResizeEvent('resize_event', fig.canvas)._process()
     assert label.get_fontsize() == pytest.approx(full * 0.6)
     fig.set_size_inches(1, 1)
     ResizeEvent('resize_event', fig.canvas)._process()
-    assert fig.get_size_inches()[0] >= 5 * 0.6 - 1e-6
+    assert fig.get_size_inches()[0] >= bw * 0.6 - 1e-6
 
 
 ################################################################################
@@ -409,3 +410,73 @@ def test_the_ks_example_draws_where_the_biggest_gap_is() -> None:
         plt.close('all')
     doc = pysimed.inorm.__doc__
     assert 'statistic_location' in doc and 'ax_cdf.axhline' in doc
+
+
+################################################################################
+def test_window_starts_larger_the_more_plots_it_holds() -> None:
+    ''' One plot keeps 5 x 6 inches; two and three plots open larger'''
+    sizes = {k: tuple(inorm(U, 10, 2, show=code).fig.get_size_inches())
+             for k, code in ((1, 4), (2, 5), (3, 7))}
+    assert sizes == pytest.approx({1: (5, 6), 2: (5.4, 7), 3: (5.8, 8)})
+    assert sizes[1][1] < sizes[2][1] < sizes[3][1]
+    two = inorm(None, 10, 2)                      # population only: 2 plots
+    assert tuple(two.fig.get_size_inches()) == pytest.approx(sizes[2])
+    fig, axs = plt.subplots(1, 3, figsize=(9, 3))
+    inorm(U, 10, 2, axes=list(axs))               # the caller's own figure
+    assert tuple(fig.get_size_inches()) == pytest.approx((9, 3))
+
+
+################################################################################
+def test_spacing_stays_the_same_in_inches_at_every_size() -> None:
+    ''' Margins, header and gaps do not stretch with the larger windows'''
+    for code in (4, 5, 7):
+        out = inorm(U, 10, 2, show=code)
+        w, h = out.fig.get_size_inches()
+        pos = [ax.get_position() for ax in out.scene.axes]
+        assert (1 - pos[0].y1) * h == pytest.approx(0.69)       # above the top
+        sub, title = out.scene._subtitle_artist, out.scene._title_artist
+        assert (title.get_position()[1] - sub.get_position()[1]) * h == \
+            pytest.approx(0.204)                                 # header gap
+        assert pos[-1].y0 * h == pytest.approx(0.54)   # below (no legend)
+        for upper, lower in zip(pos[:-1], pos[1:]):
+            assert (upper.y0 - lower.y1) * h == pytest.approx(0.57)
+    sizes = [(w, h) for w, h in [(5, 6), (5.4, 7), (5.8, 8)]]
+    heights = [((1 - 0.69 / h) - 0.54 / h - (n - 1) * 0.57 / h) / n * h
+               for n, (w, h) in zip((1, 2, 3), sizes)]
+    assert heights[0] > heights[1] > heights[2] > 1.5      # inches per plot
+
+
+################################################################################
+def test_legend_and_status_keep_their_height_in_inches(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    ''' The key legend and status line sit the same distance from the edge
+
+    Parameters:
+        monkeypatch: pytest fixture used to inject scripted keys
+    '''
+    seen: list[pl.Player] = []
+    orig = pl.Player.__init__
+
+    def patched(self: pl.Player, *a: Any, **kw: Any) -> None:
+        ''' Player.__init__ with scripted keys instead of a window
+
+        Parameters:
+            self: the Player being built
+            a:    positional arguments for Player.__init__
+            kw:   keyword arguments for Player.__init__
+        '''
+        orig(self, *a, **kw, key_source=['enter'])
+        seen.append(self)
+
+    monkeypatch.setattr(pl.Player, '__init__', patched)
+    for code in (4, 7):
+        inorm(U, 10, 2, show=code, plotDelay=-1)
+    for player in seen:
+        h = player.scene.fig.get_figheight()
+        assert player._footer[0][0].get_position()[1] * h == \
+            pytest.approx(0.18)
+        assert player._status.get_position()[1] * h == pytest.approx(0.42)
+        assert (1 - player._counter.get_position()[1]) * h == \
+            pytest.approx(0.048)
+    assert seen[0].scene.fig.get_figheight() == 6
+    assert seen[1].scene.fig.get_figheight() == 8

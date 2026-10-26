@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -90,6 +90,9 @@ class InversionState:
         pdf_ymax:         top of the pdf plot
         from_x:           left plot limit
         to_x:             right plot limit
+        axis_lo:          left end of the horizontal axis
+        axis_hi:          right end of the horizontal axis
+        x_ticks:          where the horizontal axis has ticks
         min_q:            minimum plotted quantile
         max_q:            maximum plotted quantile
         hist_edges:       histogram breaks of the first i variates
@@ -111,6 +114,9 @@ class InversionState:
     pdf_ymax:         float
     from_x:           float
     to_x:             float
+    axis_lo:          float
+    axis_hi:          float
+    x_ticks:          Any
     min_q:            float
     max_q:            float
     hist_edges:       Any
@@ -119,6 +125,95 @@ class InversionState:
     sample_color:     str
     population_color: str
     n_plots:          int
+
+
+# a window starts out larger the more plots it holds: (width, height) in inches
+FIGSIZES: dict[int, tuple[float, float]] = {
+    1: (5.0, 6.0), 2: (5.4, 7.0), 3: (5.8, 8.0),
+}
+
+
+@dataclass
+class Setup:
+    ''' What a kind of distribution (continuous or discrete) supplies
+
+    Parameters:
+        frame:  maps a step number to the state the panels draw
+        panels: the panel classes for the cdf, pdf (or pmf) and ecdf plots
+        fmt_x:  formats a variate for the status line
+        stack:  how far variate dots stack below the cdf axis, in inches
+                (0 if the plot needs no extra room)
+    '''
+    frame:  Callable[[int], Any]
+    panels: tuple[type, type, type]
+    fmt_x:  Callable[[float], str]
+    stack:  float = 0.0
+
+
+################################################################################
+def _setup_continuous(dist:             Distribution,
+                      uu:               Any,
+                      xx:               Any,
+                      from_x:           float,
+                      to_x:             float,
+                      min_q:            float,
+                      max_q:            float,
+                      max_inv_plotted:  int,
+                      sample_color:     str,
+                      population_color: str,
+                      n_plots:          int
+                     ) -> Setup:
+    ''' Set up the plots for a continuous distribution
+
+    Parameters:
+        dist:             the distribution
+        uu:               the u values (an empty array for population-only)
+        xx:               the variates (an empty array for population-only)
+        from_x:           left plot limit
+        to_x:             right plot limit
+        min_q:            minimum plotted quantile
+        max_q:            maximum plotted quantile
+        max_inv_plotted:  inversions drawn before switching to quartiles
+        sample_color:     color of the random sample
+        population_color: color of the population
+        n_plots:          how many plots share the window
+    Returns:
+        the frame function, the panel classes and a formatter (Setup)
+    '''
+    import numpy as np
+
+    from pysimed._rcompat import axis_ticks
+    from pysimed.viz.panels import CdfInversionPanel, EcdfPanel, HistPdfPanel
+    has_variates = len(xx) > 0
+    grid_x = np.linspace(from_x, to_x, 1001)
+    pdf_x = np.linspace(from_x, to_x, 101)
+    pdf_y = np.asarray(dist.pdf(pdf_x), float)
+    if not has_variates:
+        pdf_ymax = float(np.max(dist.pdf(grid_x)))
+    else:
+        pdf_ymax = float(max(1.75 * pdf_y.max(), make_hist(xx)[1].max()))
+    base = dict(ppf=dist.ppf, has_variates=has_variates, grid_x=grid_x,
+                grid_cdf=np.asarray(dist.cdf(grid_x), float), pdf_x=pdf_x,
+                pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,
+                axis_lo=from_x, axis_hi=to_x,
+                x_ticks=axis_ticks(from_x, to_x), min_q=min_q, max_q=max_q,
+                max_inv_plotted=max_inv_plotted, sample_color=sample_color,
+                population_color=population_color, n_plots=n_plots)
+
+    def frame(i: int) -> InversionState:
+        ''' State for the first i variates
+
+        Parameters:
+            i: the step number
+        Returns:
+            the snapshot the panels draw from (InversionState)
+        '''
+        edges, dens = make_hist(xx[:i]) if i > 0 else (None, None)
+        return InversionState(i=i, u=uu, x=xx, hist_edges=edges,
+                              hist_density=dens, **base)
+
+    return Setup(frame, (CdfInversionPanel, HistPdfPanel, EcdfPanel),
+                 lambda v: f'{v:.3f}')
 
 
 ################################################################################
@@ -181,6 +276,8 @@ def run_inversion(dist:              Distribution,
     import numpy as np
 
     x = None if u is None else np.asarray(dist.ppf(np.asarray(u)), float)
+    if x is not None and dist.kind == 'discrete':
+        x = x.astype(int)
     cdf_on, pdf_on, ecdf_on = parse_show([show_cdf, show_pdf, show_ecdf],
                                          show)
     if u is None:
@@ -207,52 +304,47 @@ def run_inversion(dist:              Distribution,
                       'min/max quantile values', stacklevel=3)
         return InversionResult(values)
 
-    grid_x = np.linspace(from_x, to_x, 1001)
-    pdf_x = np.linspace(from_x, to_x, 101)
-    pdf_y = np.asarray(dist.pdf(pdf_x), float)
-    if x is None:
-        pdf_ymax = float(np.max(dist.pdf(grid_x)))
-    else:
-        pdf_ymax = float(max(1.75 * pdf_y.max(), make_hist(x)[1].max()))
-    base = dict(ppf=dist.ppf, has_variates=x is not None, grid_x=grid_x,
-                grid_cdf=np.asarray(dist.cdf(grid_x), float), pdf_x=pdf_x,
-                pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,
-                min_q=min_plot_quantile, max_q=max_plot_quantile,
-                max_inv_plotted=max_inv_plotted, sample_color=sample_color,
-                population_color=population_color,
-                n_plots=int(cdf_on) + int(pdf_on) + int(ecdf_on))
     uu = np.asarray([] if u is None else u, float)
     xx = np.asarray([] if x is None else x, float)
-
-    def frame(i: int) -> InversionState:
-        ''' State for the first i variates
-
-        Parameters:
-            i: the step number
-        Returns:
-            the snapshot the panels draw from (InversionState)
-        '''
-        edges, dens = make_hist(xx[:i]) if i > 0 else (None, None)
-        return InversionState(i=i, u=uu, x=xx, hist_edges=edges,
-                              hist_density=dens, **base)
+    if dist.kind == 'discrete':
+        xx = xx.astype(int)
+        from pysimed.variates._discrete import setup_discrete as setup_kind
+    else:
+        setup_kind = _setup_continuous
+    setup = setup_kind(dist, uu, xx, from_x, to_x, min_plot_quantile,
+                       max_plot_quantile, max_inv_plotted, sample_color,
+                       population_color,
+                       int(cdf_on) + int(pdf_on) + int(ecdf_on))
+    frame = setup.frame
 
     import matplotlib.pyplot as plt
 
     from pysimed.viz.gridscene import GridScene
-    from pysimed.viz.panels import (CdfInversionPanel, EcdfPanel,
-                                    HistPdfPanel)
     from pysimed.viz.player import Player
 
+    cdf_panel, pdf_panel, ecdf_panel = setup.panels
     shown = [(name, panel) for name, panel, on in (
-        ('cdf', CdfInversionPanel(), cdf_on),
-        ('pdf', HistPdfPanel(), pdf_on),
-        ('ecdf', EcdfPanel(), ecdf_on)) if on]
+        ('cdf', cdf_panel(), cdf_on),
+        ('pdf', pdf_panel(), pdf_on),
+        ('ecdf', ecdf_panel(), ecdf_on)) if on]
+    # variates stacked under the cdf axis need room: a wider gap to the next
+    # plot, or more room at the bottom when the cdf is the last plot
+    gap, extra = None, 0.0
+    if cdf_on and setup.stack > 0:
+        if shown[-1][0] == 'cdf':
+            base = GridScene.BOTTOM if plot_delay != 0 \
+                else GridScene.BOTTOM_PLAIN
+            clear = 0.72 if plot_delay != 0 else 0.18   # status line, edge
+            extra = max(0.0, setup.stack + clear - base)
+        else:
+            gap = max(GridScene.GAP, setup.stack + 0.12)
     scene = GridScene(
         [p for _, p in shown],
+        figsize=FIGSIZES.get(len(shown), FIGSIZES[1]),
         title=dist.title if show_title else None,
         subtitle='random variate generation'
         if show_title and x is not None and axes is None else None,
-        axes=axes, controls=plot_delay != 0)
+        axes=axes, controls=plot_delay != 0, gap=gap, extra_bottom=extra)
     where = {name: ax for (name, _), ax in zip(shown, scene.axes)}
     if x is None:
         scene.render(frame(0))
@@ -267,7 +359,8 @@ def run_inversion(dist:              Distribution,
             Returns:
                 how u mapped to x at this step (str)
             '''
-            return f'u = {uu[i - 1]:.3f} → x = {xx[i - 1]:.3f}'
+            return (f'u = {uu[i - 1]:.3f} → '
+                    f'x = {setup.fmt_x(xx[i - 1])}')
 
         player = Player(scene, frame, plot_delay=plot_delay,
                         status_fn=status)

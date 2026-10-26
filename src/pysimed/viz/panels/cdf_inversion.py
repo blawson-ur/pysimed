@@ -12,9 +12,9 @@ from matplotlib.patches import Rectangle
 from pysimed.viz.panels._axes_util import decorate
 from pysimed.viz.panels.base import Panel
 
-STACK_FIG: float = 0.079  # height of the variates under the axis, as a
-                          # fraction of the figure (one plot; as in R it
-                          # shrinks when plots share the window)
+STACK_IN: float = 0.474   # height of the variates under the axis, in inches
+                          # (one plot; as in R it shrinks when plots share
+                          # the window)
 
 
 def layout_cex(n_plots: int) -> float:
@@ -64,7 +64,7 @@ class CdfInversionPanel(Panel):
         '''
         n, i = len(state.u), state.i
         lwd = max(2, round(math.log10(max(n, 1))))
-        u_x = state.from_x - 0.02 * (state.to_x - state.from_x)
+        u_x = state.axis_lo - 0.02 * (state.axis_hi - state.axis_lo)
         size = point_size(n, state.n_plots)
         alpha = 0.5 * max(0.5, 1 - n / (n + 1000))
         fill = to_rgba(state.sample_color, alpha)
@@ -117,7 +117,8 @@ class CdfInversionPanel(Panel):
 
         if n == 1:
             ax.text(0.75 * (state.from_x + state.to_x), 0.1,
-                    f'{state.u[0]:.3f} → {state.x[0]:.3f}',
+                    f'{round(float(state.u[0]), 3):g} → '
+                    f'{round(float(state.x[0]), 3):g}',
                     color=state.sample_color, fontsize=10, ha='center')
         ax.plot(state.grid_x, state.grid_cdf, color=state.population_color,
                 linewidth=lwd, zorder=3, solid_capstyle='butt')
@@ -138,8 +139,8 @@ class CdfInversionPanel(Panel):
         if n <= 1 or state.hist_edges is None:
             return
         edges, dens = state.hist_edges, state.hist_density
-        stack = STACK_FIG * layout_cex(state.n_plots) \
-            / ax.get_position().height          # of the axes height
+        axes_in = ax.get_position().height * ax.figure.get_figheight()
+        stack = STACK_IN * layout_cex(state.n_plots) / axes_in  # of the axes
         for lo, hi, d in zip(edges[:-1], edges[1:], dens):
             lo, hi = max(lo, state.from_x), min(hi, state.to_x)
             if d == 0 or hi <= lo:

@@ -43,8 +43,6 @@ TERMINAL_KEYS: dict[str, str] = {
     'n': 'right', 'next': 'right', 'b': 'left', 'back': 'left',
     'e': 'e', 'end': 'e', 'q': 'q', 'quit': 'q',
 }
-STATUS_Y: float = 0.07      # figure fractions: status line above the legend
-FOOTER_Y: float = 0.03
 
 
 def stdin_reader(stdin: Any) -> Callable[[], str | None]:
@@ -325,21 +323,22 @@ class Player:
         entries = FOOTER[:4] + [(c.key, c.label)
                                 for c in self.commands.values()] + FOOTER[4:]
         for key, label in entries:
-            cap = fig.text(0, FOOTER_Y, key, ha='left', va='bottom',
+            cap = fig.text(0, self._footer_y(), key, ha='left', va='bottom',
                            fontweight='bold', color='0.1',
                            bbox=dict(boxstyle='round,pad=0.25',
                                      facecolor='0.92', edgecolor='0.45',
                                      linewidth=0.8))
-            desc = fig.text(0, FOOTER_Y, label, ha='left', va='bottom',
+            desc = fig.text(0, self._footer_y(), label, ha='left', va='bottom',
                             color='0.35')
             self._footer.append((cap, desc))
-        self._counter = fig.text(0.985, 0.992, '', ha='right', va='top',
-                                 color='0.2')
-        self._status = fig.text(0.5, STATUS_Y, '', ha='left', va='bottom',
+        sy = self._status_y()
+        self._counter = fig.text(0.985, self._counter_y(), '', ha='right',
+                                 va='top', color='0.2')
+        self._status = fig.text(0.5, sy, '', ha='left', va='bottom',
                                 color='0.2')
-        self._cursor = fig.text(0.5, STATUS_Y, '█', ha='left',
-                                va='bottom', color='black', visible=False)
-        self._tail = fig.text(0.5, STATUS_Y, '', ha='left', va='bottom',
+        self._cursor = fig.text(0.5, sy, '█', ha='left', va='bottom',
+                                color='black', visible=False)
+        self._tail = fig.text(0.5, sy, '', ha='left', va='bottom',
                               color='0.2', visible=False)
         rows = HELP_ROWS[:4] + [(c.key, c.description or c.label)
                                 for c in self.commands.values()] \
@@ -407,9 +406,22 @@ class Player:
             desc.set_fontsize(9 * s)
         for t in (self._help_keys, self._help_desc):
             t.set_fontsize(9 * s)
+        self._counter.set_position((0.985, self._counter_y()))
         self._layout_status()
         self._layout_footer()
         self._layout_help()
+
+    def _status_y(self) -> float:
+        ''' Height of the status line, as a fraction of the figure (float)'''
+        return self.scene.inches(self.scene.STATUS_IN)
+
+    def _footer_y(self) -> float:
+        ''' Height of the key legend, as a fraction of the figure (float)'''
+        return self.scene.inches(self.scene.FOOTER_IN)
+
+    def _counter_y(self) -> float:
+        ''' Height of the corner counter, as a fraction of the figure'''
+        return 1 - self.scene.inches(self.scene.COUNTER_IN)
 
     def _renderer(self) -> Any:
         ''' Return a renderer for measuring text (Agg-based canvases)'''
@@ -433,9 +445,10 @@ class Player:
         w_cur = self._cursor.get_window_extent(r).width if jumping else 0
         w_tail = self._tail.get_window_extent(r).width if jumping else 0
         x = (fig_px - (w_text + w_cur + w_tail)) / 2
-        self._status.set_position((x / fig_px, STATUS_Y))
-        self._cursor.set_position(((x + w_text) / fig_px, STATUS_Y))
-        self._tail.set_position(((x + w_text + w_cur) / fig_px, STATUS_Y))
+        self._status.set_position((x / fig_px, self._status_y()))
+        self._cursor.set_position(((x + w_text) / fig_px, self._status_y()))
+        sy = self._status_y()
+        self._tail.set_position(((x + w_text + w_cur) / fig_px, sy))
         self._cursor.set_visible(jumping and self._cursor_on)
         self._tail.set_visible(jumping)
 
@@ -452,9 +465,9 @@ class Player:
             + (len(self._footer) - 1) * gap + len(self._footer) * pad
         x = (fig_px - total) / 2
         for (cap, desc), cw, dw in zip(self._footer, cap_w, desc_w):
-            cap.set_position(((x + pad) / fig_px, FOOTER_Y))
+            cap.set_position(((x + pad) / fig_px, self._footer_y()))
             x += cw + pad
-            desc.set_position((x / fig_px, FOOTER_Y))
+            desc.set_position((x / fig_px, self._footer_y()))
             x += dw + gap
         for cap, desc in self._footer:
             cap.set_visible(not self.done)

@@ -107,8 +107,8 @@ def example_lines(name:     str,
         (f'{call}(vunif(10), {argshort}, show=7)', ''),
         ('len(vals)', '10'),
         ('vals.fig is not None', 'True'),
-        ('# the result also holds the plots drawn (ax_cdf, ax_' + pxf
-         + ', ax_ecdf), in data units, so you can draw on them', None),
+        ('# the result also holds the plots drawn (ax_cdf, ax_pdf for the '
+         + pxf + ', ax_ecdf), in data units, so you can draw on them', None),
         ("_ = vals.ax_cdf.axhline(0.5, color='gray', linestyle=':')", ''),
         ('# draw into your own axes (one per plot shown)', None),
         ('import matplotlib.pyplot as plt', ''),

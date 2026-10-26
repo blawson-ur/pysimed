@@ -38,6 +38,12 @@ class BaseScene:
                    no layout, resizing or scaling is done
     '''
 
+    # where a Player puts its status line, key legend and corner counter, in
+    # inches above (or, for the counter, below) the edge of the figure
+    STATUS_IN:  float = 0.35
+    FOOTER_IN:  float = 0.15
+    COUNTER_IN: float = 0.04
+
     def __init__(self,
                  panels:    Sequence[Panel],
                  figsize:   tuple[float, float],
@@ -73,6 +79,19 @@ class BaseScene:
         bw, bh = self.base_size
         return min(fw / bw, fh / bh)
 
+    def inches(self, value: float) -> float:
+        ''' A length in the figure's design inches, as a fraction of its height
+
+        Lengths grow with the window the way text does, so spacing keeps its
+        proportion to the text.
+
+        Parameters:
+            value: the length in inches at scale 1
+        Returns:
+            the length as a fraction of the figure height (float)
+        '''
+        return value * self.scale / self.fig.get_figheight()
+
     @property
     def axes(self) -> list[Axes]:
         ''' The panels' Axes, in panel order (list of Axes)'''
@@ -103,12 +122,14 @@ class BaseScene:
                     + ax.get_yticklabels() + labels:
                 self._scale_font(t, s)
             ax.tick_params(length=3.5 * s)
-            for c in ax.collections:   # scatter markers: size is in pt^2
-                base = getattr(c, '_pysimed_base', None)
+            for c in ax.collections:   # scatter markers (size is in pt^2) and
+                base = getattr(c, '_pysimed_base', None)   # line collections
                 if base is None:
-                    base = c._pysimed_base = (c.get_sizes().copy(),
-                                              c.get_linewidths().copy())
-                c.set_sizes(base[0] * s * s)
+                    sizes = c.get_sizes().copy() if hasattr(c, 'get_sizes') \
+                        else None
+                    base = c._pysimed_base = (sizes, c.get_linewidths().copy())
+                if base[0] is not None:
+                    c.set_sizes(base[0] * s * s)
                 c.set_linewidths(base[1] * s)
             for a in list(ax.lines) + list(ax.patches):
                 base = getattr(a, '_pysimed_base', None)
