@@ -160,6 +160,34 @@ def lehmer(a:         int = 13,
     Returns:
         the values generated over numSteps steps, cycling through the
         period (list of int)
+    Examples:
+        >>> from pysimed import lehmer
+        >>> lehmer(plotDelay=0, numSteps=16)   # default a, m, seed = 13, 31, 1
+        Period found to be 30
+        [13, 14, 27, 10, 6, 16, 22, 7, 29, 5, 3, 8, 11, 19, 30, 18]
+        >>> lehmer(animate=False, numSteps=5)  # no plot, just the values
+        Period found to be 30
+        [13, 14, 27, 10, 6]
+        >>> # animate with a pause between steps, or step by hand (keys in the
+        >>> # window or commands typed in the terminal)
+        >>> lehmer(numSteps=10, plotDelay=0.1)  # doctest: +SKIP
+        >>> lehmer(plotDelay=-1)  # doctest: +SKIP
+        >>> # a multiplier with a period of 5, from different seeds
+        >>> lehmer(a=8, m=31, seed=1, numSteps=5, plotDelay=0)
+        Period found to be 5
+        [8, 2, 16, 4, 1]
+        >>> lehmer(a=8, m=31, seed=24, numSteps=5, plotDelay=0)
+        Period found to be 5
+        [6, 17, 12, 3, 24]
+        >>> # degenerate cases where the seed is not in the period
+        >>> lehmer(a=12, m=20, seed=7, numSteps=4, plotDelay=0)
+        Period found to be 4
+        Warning: initial seed not in resulting period
+        [4, 8, 16, 12]
+        >>> lehmer(a=4, m=6, seed=1, numSteps=1, plotDelay=0)
+        Period found to be 1
+        Warning: initial seed not in resulting period
+        [4]
     '''
     check_int(m, 'm', min=1)
     if m >= MAX_M:

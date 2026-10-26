@@ -60,11 +60,89 @@ def shared_lines(pxf: str, indent: int = 8) -> str:
     return '\n'.join(out)
 
 
-def inversion_docs(pxf: str = 'pdf') -> Callable[[F], F]:
-    ''' Decorator: fill {shared} in a docstring with the shared Parameters
+def example_lines(name:     str,
+                  arglong:  str,
+                  argshort: str,
+                  pxf:      str,
+                  indent:   int = 8
+                 ) -> str:
+    ''' Build the Examples block shared by the i* functions
+
+    These are the examples from R's i-cont and i-disc help templates, written
+    as doctests: the ones that run are checked by pytest, and the ones that
+    wait for the keyboard or take time are skipped.
 
     Parameters:
-        pxf: 'pdf' for continuous or 'pmf' for discrete distributions
+        name:     the function's name, e.g., 'inorm'
+        arglong:  example distribution arguments, with names
+        argshort: example distribution arguments, without names
+        pxf:      'pdf' or 'pmf'
+        indent:   spaces before each line
+    Returns:
+        the lines, ready to place under "Examples:" (str)
+    '''
+    show = f'show{pxf.upper()}'
+    skip = '  # doctest: +SKIP'
+    call = f'vals = {name}'
+    steps = [
+        (f'from pysimed import {name}, set_seed, vunif', ''),
+        (f'{call}(0.5, {arglong})', ''),
+        ('set_seed(8675309)', ''),
+        (f'{call}(vunif(10), {argshort}, {show}=True)', ''),
+        (f'{call}(vunif(10), {argshort}, showECDF=True)', ''),
+        (f"{call}(vunif(10), {argshort}, {show}=True, showECDF=True,", ''),
+        ("...     sampleColor='blue3')", ''),
+        (f'{call}(vunif(10), {argshort}, {show}=True, showCDF=False)', ''),
+        (f'{call}(vunif(100), {argshort}, {show}=True,', ''),
+        ('...     minPlotQuantile=0.02, maxPlotQuantile=0.98)', ''),
+        ('# plot the ' + pxf + ' and cdf without any variates', None),
+        (f'{call}(None, {argshort}, {show}=True, showCDF=True)', ''),
+        ('# choose the plots with show: cdf and ' + pxf + ', or cdf and ecdf',
+         None),
+        (f'{call}(vunif(10), {argshort}, show=[1, 1, 0])', ''),
+        (f'{call}(vunif(10), {argshort}, show=6)', ''),
+        (f'{call}(vunif(10), {argshort}, show=[1, 0, 1])', ''),
+        (f'{call}(vunif(10), {argshort}, show=5)', ''),
+        ('# all three, and the result: variates plus the plots drawn', None),
+        (f'{call}(vunif(10), {argshort}, show=7)', ''),
+        ('len(vals)', '10'),
+        ('vals.fig is not None', 'True'),
+        ('# draw into your own axes (one per plot shown)', None),
+        ('import matplotlib.pyplot as plt', ''),
+        ('fig, axs = plt.subplots(1, 3)', ''),
+        (f'{call}(vunif(20), {argshort}, axes=list(axs))', ''),
+        ('# animate with a pause between steps, or step by hand', None),
+        (f'{call}(vunif(10), {argshort}, show=7, plotDelay=0.1)', skip),
+        (f'{call}(vunif(10), {argshort}, show=7, plotDelay=-1)', skip),
+    ]
+    out = []
+    for text, result in steps:
+        if result is None:
+            out.append(f'>>> {text}')
+        elif text.startswith('...'):
+            out.append(text)
+        else:
+            tag = result if result == skip else ''
+            out.append(f'>>> {text}{tag}')
+            if result and result != skip:
+                out.append(result)
+    pad = ' ' * indent
+    return '\n'.join(pad + line for line in out).lstrip()
+
+
+################################################################################
+def inversion_docs(pxf:      str = 'pdf',
+                   name:     str = '',
+                   arglong:  str = '',
+                   argshort: str = ''
+                  ) -> Callable[[F], F]:
+    ''' Decorator: fill {shared} and {examples} in a docstring
+
+    Parameters:
+        pxf:      'pdf' for continuous or 'pmf' for discrete distributions
+        name:     the function's name, for the examples
+        arglong:  example distribution arguments, with names
+        argshort: example distribution arguments, without names
     Returns:
         the decorator (callable)
     '''
@@ -77,9 +155,13 @@ def inversion_docs(pxf: str = 'pdf') -> Callable[[F], F]:
             the same function (callable)
         '''
         doc = fn.__doc__ or ''
-        found = re.search(r'^( *)\{shared\}', doc, re.M)
-        indent = len(found[1]) if found else 8   # Python 3.13+ dedents docs
-        fn.__doc__ = doc.replace('{shared}',
-                                 shared_lines(pxf, indent).lstrip())
+        for key, build in (
+                ('{shared}', lambda n: shared_lines(pxf, n)),
+                ('{examples}', lambda n: example_lines(
+                    name or fn.__name__, arglong, argshort, pxf, n))):
+            found = re.search(rf'^( *){re.escape(key)}', doc, re.M)
+            if found:         # Python 3.13+ dedents docstrings, so measure
+                doc = doc.replace(key, build(len(found[1])).lstrip())
+        fn.__doc__ = doc
         return fn
     return decorate

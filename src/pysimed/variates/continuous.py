@@ -11,7 +11,7 @@ from pysimed.variates._inversion import (DRAW, InversionResult, resolve_u,
                                          run_inversion)
 
 
-@inversion_docs('pdf')
+@inversion_docs('pdf', 'inorm', 'mean=3, sd=1', '10, 2')
 def inorm(u:               float | Sequence[float] | None | Any = DRAW,
           mean:            float = 0,
           sd:              float = 1,
@@ -43,6 +43,8 @@ def inorm(u:               float | Sequence[float] | None | Any = DRAW,
     Returns:
         the normal variates, with attributes fig, ax_cdf, ax_pdf and ax_ecdf
         for drawing on the plots afterward (InversionResult, a list)
+    Examples:
+        {examples}
     '''
     u = check_u(resolve_u(u))
     check_real(mean, 'mean')

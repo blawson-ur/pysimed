@@ -16,3 +16,7 @@ In an interactive plot press `h` for the keys: arrows or ENTER to step,
 `b`, `j 12`, `e`, `q`, ... and press ENTER (ENTER alone steps forward).
 
 See `DEVIATIONS.md` for where the port intentionally differs from R.
+
+Every function's help (`help(inorm)`) has an `Examples:` section written as
+doctests; `pytest` runs them (with the plots drawn headlessly), so they stay
+correct. Examples that wait for the keyboard are marked `# doctest: +SKIP`.
