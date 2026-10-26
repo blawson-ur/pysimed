@@ -14,6 +14,14 @@ Where the Python port differs from the R code, and why.
 - Discrete counts (when built): R sizes count arrays with `getQuantile(0.999)`,
   which an unbounded distribution's sample can exceed; the port uses
   dictionaries.
+- `sdTPS`: R computes the variance as the mean of squares less the square of
+  the mean, which rounding can push slightly negative (giving `NaN`) or leave
+  slightly positive for a constant (about 6e-8); the port uses the equivalent
+  two-pass formula, which avoids the cancellation and is never negative.
+- `quantileTPS`: R overwrites the last cumulative time with `times[nt]`, which
+  is the observation period only when the first time is 0; the port uses the
+  period itself. Probabilities outside [0, 1] raise an error (R returns `NA`).
+  The result is a dict keyed by label (`'25%'`) in place of a named vector.
 
 ## R plumbing that does nothing, so was dropped
 - `hasCDF`, `hasPDF`, `hasECDF` and `ignoreBools`: computed in R but never

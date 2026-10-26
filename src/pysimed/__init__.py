@@ -2,6 +2,7 @@
 from typing import Any
 
 from pysimed.rng.lehmer import lehmer
+from pysimed.stats import meanTPS, quantileTPS, sdTPS
 from pysimed.variates import InversionResult, ibinom, inorm
 
 # loaded on first use: importing them seeds the random number streams and
@@ -11,7 +12,8 @@ _GENERATORS: tuple[str, ...] = ('set_seed', 'vbinom', 'vexp', 'vunif')
 # a class users receive is defined in a private module, marked @public (see
 # pysimed/_api.py), imported here, and listed in __all__ so that it is
 # pysimed.Name everywhere
-__all__ = ['InversionResult', 'ibinom', 'inorm', 'lehmer', *_GENERATORS]
+__all__ = ['InversionResult', 'ibinom', 'inorm', 'lehmer', 'meanTPS',
+           'quantileTPS', 'sdTPS', *_GENERATORS]
 __version__ = '0.1.0'
 
 
