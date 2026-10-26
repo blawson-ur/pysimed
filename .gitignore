@@ -3,3 +3,6 @@ __pycache__/
 *.egg-info/
 dist/
 .pytest_cache/
+
+# reference material (R sources and earlier Python code), not part of the package
+reference_code/

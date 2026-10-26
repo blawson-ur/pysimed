@@ -1,0 +1,94 @@
+import numpy.typing
+
+######################################################################
+# Include a global variable BENCHMARK to allow us to choose between:
+#       BENCHMARK == True:  use R's simEd generator for benchmarking
+#                 == False: use numpy's MT19937 etc.
+#
+# To use, at command line:
+#       BENCHMARK=True python [executable].py
+# 
+import os
+BENCHMARK: bool = os.getenv('BENCHMARK', 'false').lower() == 'true'
+
+if BENCHMARK:
+    print(f"******************************************************")
+    print(f">>> BENCHMARKING using R's simEd uniform generator <<<")
+    print(f"******************************************************")
+
+    ### imports for using R simEd generator
+    import warnings
+    warnings.filterwarnings("ignore", category=UserWarning)
+    import rpy2.robjects as robjects
+    from rpy2.robjects.packages import importr
+    import numpy
+else:
+    ### imports for using numpy.random's MT19937 generator w/ streams
+    from numpy.random import MT19937, Generator, SeedSequence
+
+
+######################################################################
+class rng:
+    ''' This class implements a wrapper around numpy's MT19937 generator
+        to allow for a streams implementation, i.e., where we can have a
+        different stream of random numbers for each different stochastic
+        component.  
+
+        Each wrapper method will do the right thing to pull and then update 
+        the state of the particular stream.
+    '''
+
+    # class-level variables
+    _num_streams: int = 128  # arbitrary
+    _streams:     list[numpy.random.Generator] = [None] * _num_streams
+
+    # class variables for R-simEd-generator benchmarking
+    _base    = None  #  eventually, = importr('base')
+    _rstream = None  #              = importr('simEd')
+
+    ############################################################################
+    @classmethod
+    def num_streams(cls) -> int: return cls._num_streams
+
+    ############################################################################
+    @classmethod
+    def set_seed(cls, seed: int | None = None) -> None:
+        if not BENCHMARK:
+            # using numpy.random's MT19937               
+            # https://numpy.org/doc/stable/reference/random/bit_generators/mt19937.html
+            seed_seq = SeedSequence(seed)
+            bit_generator = MT19937(seed_seq)
+        
+            for i in range(cls._num_streams):
+                cls._streams[i] = Generator(bit_generator)
+                # chain the BitGenerators
+                bit_generator = bit_generator.jumped()
+        else:
+            # use R's simEd generator for benchmarking
+            if cls._base is None:
+                cls._base = importr("base")
+                cls._rstream = importr("simEd")
+                robjects.r("library(simEd)")
+            if seed is not None:
+                robjects.r(f"set.seed({seed})")
+        
+    ############################################################################
+    @classmethod
+    def uniform(cls, a: float, b: float, which_stream: int = 0) -> numpy.float64:
+        ''' class-level method to generate floating-point values uniformly
+            in [a,b), or in (a,b) if exclude_a is True
+        Parameters:
+            a: floating-point minimum value of the distribution
+            b: floating-point maximum value of the distribution
+            which_stream: integer value of stream in [0, rng.num_streams() - 1]
+        Returns:
+            a uniformly generated floating point value in either [a,b) or (a,b)
+        '''
+        #return cls._streams[which_stream].uniform(a,b)
+
+        if BENCHMARK:
+            u = robjects.r(f"vunif(1, 0, 1, stream = {which_stream + 1})")
+            return u[0]
+        else:
+            return cls._streams[which_stream].uniform(a,b)
+
