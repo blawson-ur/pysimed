@@ -22,6 +22,18 @@ Where the Python port differs from the R code, and why.
   is the observation period only when the first time is 0; the port uses the
   period itself. Probabilities outside [0, 1] raise an error (R returns `NA`).
   The result is a dict keyed by label (`'25%'`) in place of a named vector.
+- `msq`: R reports `sojournTimes` as the wait plus service of the first jobs
+  *started*, one per departure, which are not the jobs that *departed* when a
+  later job finishes first (several servers); the port reports the jobs that
+  departed, in order of starting (identical for one server).
+- `msq`: R's per-server status series (`serverStatusT`/`N`) begin with a
+  duplicate (0, 0) point; the port has one. For a run ended by `maxTime`, R's
+  `numInSystemN` and `numInQueueN` come out one entry shorter than their times
+  (it reads `numsInSys[timesPos]` after incrementing `timesPos`, getting `NA`,
+  which is dropped); the port keeps each series as long as its times (the
+  averages are the same).
+- `msq`, `serverSelection = "RAN"` with one server: R's random draw comes from
+  the service stream, so it changes the service times; the port makes no draw.
 
 ## R plumbing that does nothing, so was dropped
 - `hasCDF`, `hasPDF`, `hasECDF` and `ignoreBools`: computed in R but never
@@ -30,6 +42,9 @@ Where the Python port differs from the R code, and why.
 - `...` and the `maxPlotTime` deprecation check.
 
 ## New limits
+- `msq`: `numServers` is at most 24 (as in R, whose 25 streams include one for
+  random server selection). Times returned by a user's interarrival or service
+  function must be finite and non-negative (R does not check).
 - `lehmer`: `m` must be less than 1000. R has no limit, but the entire
   period is found, returned and drawn, so very large moduli are not useful.
   A prime `m` is suggested (it is needed, along with a primitive-root `a`,
@@ -94,3 +109,6 @@ Where the Python port differs from the R code, and why.
   values); omitted for now.
 - The histogram of variates under the cdf axis is drawn in axes-fraction
   units rather than R's `strheight`-based stacking.
+- `msq`: the animation (`animate`, `showQueue`, `showSkyline*`, `plotDelay`,
+  `jobImage`, `plotQueueFcn`, `plotSkylineFcn`, `axes`) is accepted and checked
+  as in R, but only warns that it is not yet available; the simulation runs.
