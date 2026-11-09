@@ -1,8 +1,8 @@
 ''' pysimed: discrete-event simulation tools with animated visualizations'''
 from typing import Any
 
-from pysimed._sentinels import CURRENT
-from pysimed.queues import msq
+from pysimed.utils._sentinels import CURRENT_STATE
+from pysimed.models import msq, ssq
 from pysimed.rng.lehmer import lehmer
 from pysimed.stats import meanTPS, quantileTPS, sdTPS
 from pysimed.variates import InversionResult, ibinom, inorm
@@ -12,10 +12,10 @@ from pysimed.variates import InversionResult, ibinom, inorm
 _GENERATORS: tuple[str, ...] = ('set_seed', 'vbinom', 'vexp', 'vunif')
 
 # a class users receive is defined in a private module, marked @public (see
-# pysimed/_api.py), imported here, and listed in __all__ so that it is
+# pysimed/utils/_api.py), imported here, and listed in __all__ so that it is
 # pysimed.Name everywhere
-__all__ = ['CURRENT', 'InversionResult', 'ibinom', 'inorm', 'lehmer',
-           'meanTPS', 'msq', 'quantileTPS', 'sdTPS', *_GENERATORS]
+__all__ = ['CURRENT_STATE', 'InversionResult', 'ibinom', 'inorm', 'lehmer',
+           'meanTPS', 'msq', 'quantileTPS', 'sdTPS', 'ssq', *_GENERATORS]
 __version__ = '0.1.0'
 
 

@@ -26,6 +26,11 @@ Where the Python port differs from the R code, and why.
   *started*, one per departure, which are not the jobs that *departed* when a
   later job finishes first (several servers); the port reports the jobs that
   departed, in order of starting (identical for one server).
+- `ssq`: with no departures R's `[1:numDepartures]` is `[1:0]`, which selects
+  the first job, so `avgSojourn` is that job's sojourn time (verified); the
+  port gives `NaN` and an empty `sojournTimes`. For a run ended by `maxTime`,
+  R's `numInSystemN` comes up one entry short of `numInSystemT` (a lazily
+  evaluated argument, as in `msq`); the port keeps them equal.
 - `msq`: R's per-server status series (`serverStatusT`/`N`) begin with a
   duplicate (0, 0) point; the port has one. For a run ended by `maxTime`, R's
   `numInSystemN` and `numInQueueN` come out one entry shorter than their times
@@ -112,3 +117,17 @@ Where the Python port differs from the R code, and why.
 - `msq`: the animation (`animate`, `showQueue`, `showSkyline*`, `plotDelay`,
   `jobImage`, `plotQueueFcn`, `plotSkylineFcn`, `axes`) is accepted and checked
   as in R, but only warns that it is not yet available; the simulation runs.
+
+## Argument checks
+- Every argument is checked by one function, `validate` (a port
+  of R's `checkVal`, with the type named in the call). The wording of the
+  range errors is R's.
+- Infinity is refused unless the argument may be infinite (`maxTime`,
+  `maxArrivals`, `maxDepartures`, `maxInSystem`). R's `checkVal` lets `Inf`
+  through for any number, so `inorm(mean = Inf)` passes its check and fails
+  later; the port refuses it at once.
+- An integer argument takes any whole number, as in R: `seed = 1e6` and
+  `m = 1e3` are accepted and used as integers (an earlier version of the
+  port refused a float for `lehmer` and the seeds).
+- R's `checkVal` has a `define` argument that is passed at some call sites
+  but never reaches the message; the port has no equivalent.

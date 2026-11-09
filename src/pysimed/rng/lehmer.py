@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass
 from functools import partial
 
-from pysimed._validate import check_bool, check_int, check_str, is_num
+from pysimed.utils._error_checks import is_num, validate
 
 
 MAX_M: int = 1000         # m must be less than this: the whole period is found
@@ -189,21 +189,22 @@ def lehmer(a:         int = 13,
         Warning: initial seed not in resulting period
         [4]
     '''
-    check_int(m, 'm', min=1)
+    m = validate(m, 'm', type_=int, min_=1)
     if m >= MAX_M:
         raise ValueError(f"'m' must be less than {MAX_M} (the entire period "
                          'is found, returned and drawn)')
-    check_int(a, 'a', min=1, max=m - 1)
-    check_int(seed, 'seed', min=1, max=m - 1)
-    check_int(numSteps, 'numSteps', min=1, none_ok=True)
-    if numSteps is not None and numSteps > MAX_STEPS:
+    a = validate(a, 'a', type_=int, min_=1, max_=m - 1)
+    seed = validate(seed, 'seed', type_=int, min_=1, max_=m - 1)
+    num_steps = validate(numSteps, 'numSteps', type_=int, min_=1,
+                         allow_none=True)
+    if num_steps is not None and num_steps > MAX_STEPS:
         raise ValueError(f"'numSteps' must be at most {MAX_STEPS} (the "
                          'cycle repeats every period)')
     if m % a == 0:
         raise ValueError("'a' cannot be a factor of 'm'")
-    check_bool(animate, 'animate')
-    check_str(title, 'title', none_ok=True)
-    check_bool(showTitle, 'showTitle')
+    validate(animate, 'animate', type_=bool)
+    validate(title, 'title', type_=str, allow_none=True)
+    validate(showTitle, 'showTitle', type_=bool)
     if not is_num(plotDelay) or (plotDelay < 0 and plotDelay != -1):
         raise ValueError("'plotDelay' must be a numeric value (in secs) "
                          ">= 0 or -1 (interactive mode)")
@@ -222,10 +223,10 @@ def lehmer(a:         int = 13,
     n = period
 
     steps: float
-    if numSteps is None:
+    if num_steps is None:
         steps = math.inf if (animate and plotDelay == -1) else period
     else:
-        steps = numSteps
+        steps = num_steps
 
     if animate:
         # matplotlib is imported only when a visualization is requested

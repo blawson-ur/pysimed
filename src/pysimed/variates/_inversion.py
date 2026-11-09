@@ -7,10 +7,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pysimed._api import public
-from pysimed._rcompat import make_hist, r_color
-from pysimed._validate import (check_bool, check_color, check_int, check_real,
-                               is_num)
+from pysimed.utils._api import public
+from pysimed.utils._error_checks import check_color, is_num, validate
+from pysimed.utils._rcompat import make_hist, r_color
 from pysimed.variates._distributions import Distribution
 from pysimed.variates._show import parse_show
 
@@ -182,7 +181,7 @@ def _setup_continuous(dist:             Distribution,
     '''
     import numpy as np
 
-    from pysimed._rcompat import axis_ticks
+    from pysimed.utils._rcompat import axis_ticks
     from pysimed.viz.panels import CdfInversionPanel, EcdfPanel, HistPdfPanel
     has_variates = len(xx) > 0
     grid_x = np.linspace(from_x, to_x, 1001)
@@ -259,8 +258,9 @@ def run_inversion(dist:              Distribution,
     for flag, name in ((plot, 'plot'), (show_cdf, 'showCDF'),
                        (show_pdf, 'showPDF'), (show_ecdf, 'showECDF'),
                        (show_title, 'showTitle')):
-        check_bool(flag, name)
-    check_int(max_inv_plotted, 'maxInvPlotted', min=3)
+        validate(flag, name, type_=bool)
+    max_inv_plotted = validate(max_inv_plotted, 'maxInvPlotted', type_=int,
+                               min_=3)
     if not is_num(plot_delay) or (plot_delay < 0 and plot_delay != -1):
         raise ValueError("'plotDelay' must be a numeric value (in secs) "
                          '>= 0 or -1')

@@ -6,8 +6,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from pysimed._rcompat import make_hist, r_color, r_pretty
-from pysimed._validate import check_quants, check_real, check_u
+from pysimed.utils._rcompat import make_hist, r_color, r_pretty
+from pysimed.utils._error_checks import check_quants, check_u, validate
 from pysimed.variates._show import parse_show
 
 
@@ -77,15 +77,15 @@ def test_parse_show_rejects_bad_values(show: Any) -> None:
         parse_show([True, True, True], show)
 
 
-def test_check_real_messages() -> None:
+def test_range_messages() -> None:
     ''' Error messages follow the R wording'''
     with pytest.raises(ValueError, match="'sd' must be positive numeric "
                                          'value greater than 0, not -1'):
-        check_real(-1, 'sd', minex=0)
+        validate(-1, 'sd', type_=float, min_exclusive=0)
     with pytest.raises(ValueError, match=r'in \[0, 1\], not 2'):
-        check_real(2, 'p', min=0, max=1)
+        validate(2, 'p', type_=float, min_=0, max_=1)
     with pytest.raises(TypeError):
-        check_real('a', 'x')
+        validate('a', 'x', type_=float)
 
 
 def test_check_quants() -> None:
@@ -94,7 +94,7 @@ def test_check_quants() -> None:
     with pytest.raises(ValueError, match="'lo' must be less than 'hi'"):
         check_quants(0.9, 0.1, 'lo', 'hi')
     with pytest.raises(ValueError):
-        check_quants(0.0, 0.5, 'lo', 'hi', minex=0)
+        check_quants(0.0, 0.5, 'lo', 'hi', min_exclusive=0)
 
 
 def test_check_u() -> None:

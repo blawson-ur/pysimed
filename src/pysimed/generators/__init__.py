@@ -10,4 +10,4 @@ rng.set_seed(None)  # default rng state will be "fresh, unpredictable entropy"
 from .generators            import set_seed, _generate_uniforms
 from .generators_continuous import vexp, vunif
 from .generators_discrete   import vbinom
-from ..utils._error_checks  import _check_type, _check_range
+from ..utils._error_checks  import check_type, check_range

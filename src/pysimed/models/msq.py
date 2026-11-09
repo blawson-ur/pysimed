@@ -2,85 +2,18 @@
 from __future__ import annotations
 
 import math
-import sys
-import warnings
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from pysimed._sentinels import CURRENT, _Current
-from pysimed._validate import check_bool, check_int, check_real, is_num
-from pysimed.queues._defaults import resolve_interarrival, resolve_service
-from pysimed.queues._msq_core import SELECTIONS, MsqSimulation
-from pysimed.variates._show import parse_show
+from pysimed.utils._error_checks import validate
+from pysimed.utils._sentinels import CURRENT_STATE, Seed
+from pysimed.models._defaults import resolve_interarrival, resolve_service
+from pysimed.models._helpers import check_animation
+from pysimed.models._helpers import interactive as _interactive
+from pysimed.models._helpers import make_progress_bar as _make_bar
+from pysimed.models._msq_core import SELECTIONS, simulate
 
 MAX_SERVERS: int = 24          # R's limit: it has 25 streams, one for RAN
-
-
-################################################################################
-def _as_count(value:     Any,
-              name:      str,
-              min_:      int,
-              allow_inf: bool = True
-             ) -> float:
-    ''' Validate a count: an integer-valued number, or infinity
-
-    Parameters:
-        value:     the value to check
-        name:      the argument name, used in error messages
-        min_:      the smallest allowed value
-        allow_inf: whether infinity (no limit) is allowed
-    Returns:
-        the value as an int, or math.inf (int or float)
-    '''
-    if isinstance(value, bool) or not is_num(value):
-        raise TypeError(f"'{name}' must be a number, not {value!r}")
-    if math.isinf(value):
-        if allow_inf and value > 0:
-            return math.inf
-        raise ValueError(f"'{name}' must be finite")
-    if value != int(value):
-        raise ValueError(f"'{name}' must be an integer value, not {value}")
-    if value < min_:
-        raise ValueError(f"'{name}' must be >= {min_}, not {value}")
-    return int(value)
-
-
-################################################################################
-def _interactive() -> bool:
-    ''' Report whether a person is likely watching (a terminal or notebook)
-
-    Returns:
-        True if a progress bar would be seen (bool)
-    '''
-    return sys.stderr.isatty() or 'ipykernel' in sys.modules
-
-
-################################################################################
-def _make_bar(max_time:       float,
-              max_arrivals:   float,
-              max_departures: float
-             ) -> Any:
-    ''' A progress bar measured in tenths of a percent of the limiting stat
-
-    Like R, time is used if there is a time limit, else whichever of the
-    numbers of arrivals and departures will be reached first.
-
-    Parameters:
-        max_time:       simulated time limit (or infinity)
-        max_arrivals:   arrival limit (or infinity)
-        max_departures: departure limit (or infinity)
-    Returns:
-        a tqdm progress bar
-    '''
-    from tqdm import tqdm
-    if max_time < math.inf:
-        desc = 'Time'
-    elif max_arrivals < max_departures:
-        desc = 'Arrivals'
-    else:
-        desc = 'Departures'
-    return tqdm(total=1000, desc=desc, ncols=80,
-                bar_format='{desc}: {percentage:3.0f}% |{bar}|')
 
 
 ################################################################################
@@ -113,7 +46,7 @@ def _print_summary(out: dict[str, Any]) -> None:
 
 ################################################################################
 def msq(maxArrivals:           float = math.inf,
-        seed:                  int | None | _Current = CURRENT,
+        seed:                  Seed = CURRENT_STATE,
         numServers:            int = 2,
         serverSelection:       str = 'LRU',
         interarrivalFcn:       Callable[..., float] | None = None,
@@ -167,14 +100,14 @@ def msq(maxArrivals:           float = math.inf,
 
     Parameters:
         maxArrivals:           number of arrivals allowed into the system
-        seed:                  CURRENT (default) to continue from the random
-                               number generator's current state, None to seed
-                               it from the system, or a positive integer seed
+        seed:                  CURRENT_STATE (default) to continue from the
+                               random number generator's current state, None
+                               to seed it from the system, or a positive
+                               integer seed
         numServers:            number of servers, from 1 to 24
         serverSelection:       how to choose among idle servers (see above)
-        interarrivalFcn:       function giving interarrival times; with a
-                               required argument it is passed the number now
-                               in the system. Default: by interarrivalType
+        interarrivalFcn:       function giving interarrival times. Default:
+                               by interarrivalType
         serviceFcn:            function giving service times, or a list of
                                one function per server. Default: by
                                serviceType
@@ -244,46 +177,41 @@ def msq(maxArrivals:           float = math.inf,
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     '''
     # ----- check the arguments -----------------------------------------------
-    if not isinstance(seed, _Current) and seed is not None:
-        check_int(seed, 'seed', min=1)
-    check_real(maxTime, 'maxTime', minex=0)
-    numServers = int(_as_count(numServers, 'numServers', 1, allow_inf=False))
-    if numServers > MAX_SERVERS:
-        raise ValueError(f"'numServers' must be <= {MAX_SERVERS}")
-    maxArrivals = _as_count(maxArrivals, 'maxArrivals', 1)
-    maxDepartures = _as_count(maxDepartures, 'maxDepartures', 1)
-    maxInSystem = _as_count(maxInSystem, 'maxInSystem', numServers)
-    maxEventsPerSkyline = int(_as_count(maxEventsPerSkyline,
-                                        'maxEventsPerSkyline', 1,
-                                        allow_inf=False))
-    if maxTime == maxArrivals == maxDepartures == math.inf:
+    if seed is not CURRENT_STATE:
+        seed = validate(seed, 'seed', type_=int, min_=1, allow_none=True)
+    max_time        = validate(maxTime,             'maxTime',             type_=float, min_exclusive=0,  allow_inf=True)
+    num_servers     = validate(numServers,          'numServers',          type_=int,   min_=1,           max_=MAX_SERVERS)
+    max_arrivals    = validate(maxArrivals,         'maxArrivals',         type_=int,   min_=1,           allow_inf=True)
+    max_departures  = validate(maxDepartures,       'maxDepartures',       type_=int,   min_=1,           allow_inf=True)
+    max_in_system   = validate(maxInSystem,         'maxInSystem',         type_=int,   min_=num_servers, allow_inf=True)
+    max_per_skyline = validate(maxEventsPerSkyline, 'maxEventsPerSkyline', type_=int,   min_=1)
+    if max_time == max_arrivals == max_departures == math.inf:
         raise ValueError("at least one of 'maxTime', 'maxArrivals', or "
                          "'maxDepartures' must be < Inf")
     if not isinstance(serverSelection, str) \
             or serverSelection.upper() not in SELECTIONS:
         raise ValueError(f"'serverSelection' must be one of "
                          f"{', '.join(SELECTIONS)}")
-    serverSelection = serverSelection.upper()
-    save = dict(saveInterarrivalTimes=saveInterarrivalTimes,
-                saveServiceTimes=saveServiceTimes,
-                saveWaitTimes=saveWaitTimes,
-                saveSojournTimes=saveSojournTimes,
-                saveNumInQueue=saveNumInQueue,
-                saveNumInSystem=saveNumInSystem,
-                saveServerStatus=saveServerStatus)
-    flags = dict(saveAllStats=saveAllStats, **save, showOutput=showOutput,
-                 showTitle=showTitle, showProgress=showProgress,
-                 animate=animate)
+    server_selection = serverSelection.upper()
+    save_flags = dict(saveInterarrivalTimes=saveInterarrivalTimes,
+                      saveServiceTimes=saveServiceTimes,
+                      saveWaitTimes=saveWaitTimes,
+                      saveSojournTimes=saveSojournTimes,
+                      saveNumInQueue=saveNumInQueue,
+                      saveNumInSystem=saveNumInSystem,
+                      saveServerStatus=saveServerStatus)
+    flags = dict(saveAllStats=saveAllStats, **save_flags,
+                 showOutput=showOutput, showTitle=showTitle,
+                 showProgress=showProgress, animate=animate)
     for name, value in flags.items():
-        check_bool(value, name)
+        validate(value, name, type_=bool)
     for name, value in dict(showQueue=showQueue,
                             showSkylineSystem=showSkylineSystem,
                             showSkylineQueue=showSkylineQueue,
                             showSkylineServer=showSkylineServer).items():
-        if value is not None:
-            check_bool(value, name)
-    if showSkyline is not None:
-        check_int(showSkyline, 'showSkyline', min=1, max=7)
+        validate(value, name, type_=bool, allow_none=True)
+    validate(showSkyline, 'showSkyline', type_=int, min_=1, max_=7,
+             allow_none=True)
     for name, value in (('plotQueueFcn', plotQueueFcn),
                         ('plotSkylineFcn', plotSkylineFcn)):
         if value is not None and not callable(value):
@@ -294,81 +222,52 @@ def msq(maxArrivals:           float = math.inf,
         raise TypeError("'jobImage' must be a local link or URL to an image "
                         '(or a list of such)')
     if saveAllStats:
-        save = dict.fromkeys(save, True)
+        save_flags = dict.fromkeys(save_flags, True)
 
     # ----- decide what would be animated (as R does) -------------------------
-    skyline = [bool(showSkylineSystem), bool(showSkylineQueue),
-               bool(showSkylineServer)]
-    if not animate and (showQueue is not None or showSkyline is not None
-                        or any(skyline) or plotDelay is not None):
-        animate = True
-    if animate and not showQueue and not showSkyline and not any(skyline):
-        warnings.warn('animate is TRUE but no show values given to indicate '
-                      'plots; defaulting to showQueue = TRUE and '
-                      'showSkyline = 7', stacklevel=2)
-        showQueue, showSkyline = True, 7
-    if animate and showQueue is None:
-        showQueue = True
-    skyline = parse_show(skyline, showSkyline)
-    if animate:
-        if plotDelay is None:
-            plotDelay = -1
-        if not is_num(plotDelay) or (plotDelay < 0 and plotDelay != -1):
-            raise ValueError("'plotDelay' must be a numeric value (in secs) "
-                             '>= 0 or -1 (interactive mode)')
-        warnings.warn('the animation of msq is not yet available; running '
-                      'the simulation without it', stacklevel=2)
+    check_animation('msq', animate, showQueue, showSkyline, showSkylineSystem,
+                    showSkylineQueue, showSkylineServer, plotDelay)
 
     # ----- the processes -----------------------------------------------------
     interarrival, _ = resolve_interarrival(interarrivalFcn, interarrivalType)
-    services, _ = resolve_service(serviceFcn, serviceType, numServers)
+    services = [fcn for fcn, _ in
+                resolve_service(serviceFcn, serviceType, num_servers)]
 
     # ----- run ---------------------------------------------------------------
-    if not isinstance(seed, _Current):
+    if seed is not CURRENT_STATE:
         from pysimed.generators import set_seed
         set_seed(seed)
-    sim = MsqSimulation(numServers, serverSelection, interarrival, services,
-                        maxTime, maxArrivals, maxDepartures, maxInSystem)
     bar = None
     if showProgress and _interactive():
-        bar = _make_bar(maxTime, maxArrivals, maxDepartures)
-    shown = 0
-    while not sim.done():
-        sim.step()
-        if bar is not None:
-            now = int(1000 * sim.progress())
-            if now > shown:
-                bar.update(now - shown)
-                shown = now
-    if bar is not None:
-        bar.update(1000 - shown)         # always finish at 100%
-        bar.close()
+        bar = _make_bar(max_time, max_arrivals, max_departures)
+    everything = simulate(num_servers, server_selection, interarrival,
+                          services, max_time, max_arrivals, max_departures,
+                          max_in_system, bar)
 
     # ----- report ------------------------------------------------------------
-    everything = sim.results()
     if showOutput:
         _print_summary(everything)
     wanted = ('customerArrivals', 'customerDepartures', 'simulationEndTime',
               'avgWait', 'avgSojourn', 'avgNumInSystem', 'avgNumInQueue',
               'utilization', 'serverShare', 'entryTimes')
     out = {key: everything[key] for key in wanted}
-    if save['saveInterarrivalTimes']:
+    if save_flags['saveInterarrivalTimes']:
         out['interarrivalTimes'] = everything['interarrivalTimes']
         out['balked'] = everything['balked']
-    if save['saveServiceTimes']:
+    if save_flags['saveServiceTimes']:
         out['serviceTimes'] = everything['serviceTimes']
         out['serviceTimesPerServer'] = everything['serviceTimesPerServer']
-    if save['saveWaitTimes']:
+    if save_flags['saveWaitTimes']:
         out['waitTimes'] = everything['waitTimes']
-    if save['saveSojournTimes']:
+    if save_flags['saveSojournTimes']:
         out['sojournTimes'] = everything['sojournTimes']
-    if save['saveNumInSystem']:
+    if save_flags['saveNumInSystem']:
         out['numInSystemT'] = everything['numInSystemT']
         out['numInSystemN'] = everything['numInSystemN']
-    if save['saveNumInQueue']:
+    if save_flags['saveNumInQueue']:
         out['numInQueueT'] = everything['numInQueueT']
         out['numInQueueN'] = everything['numInQueueN']
-    if save['saveServerStatus']:
+    if save_flags['saveServerStatus']:
         out['serverStatusT'] = everything['serverStatusT']
         out['serverStatusN'] = everything['serverStatusN']
     return out

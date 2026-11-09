@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 import pysimed
-from pysimed import CURRENT, msq, set_seed
-from pysimed.queues._defaults import (as_process, default_function,
+from pysimed import CURRENT_STATE, msq, set_seed
+from pysimed.models._defaults import (as_process, default_function,
                                       notation_of, resolve_interarrival,
                                       resolve_service)
 
@@ -173,17 +173,17 @@ def test_a_full_system_rejects_arrivals() -> None:
 
 ################################################################################
 def test_seeds_current_none_and_integer() -> None:
-    ''' An integer seed repeats a run; CURRENT continues; None is random'''
+    ''' An integer seed repeats a run; CURRENT_STATE continues; None: random'''
     a = run(maxArrivals=50, seed=123)
     b = run(maxArrivals=50, seed=123)
     assert a == b
     set_seed(123)
-    c = run(maxArrivals=50)                       # CURRENT is the default
+    c = run(maxArrivals=50)                     # CURRENT_STATE is the default
     assert c == a
     d = run(maxArrivals=50)                       # continues the stream
     assert d != a
     assert run(maxArrivals=50, seed=None) != run(maxArrivals=50, seed=None)
-    assert run(maxArrivals=50, seed=CURRENT) != a   # not reseeded
+    assert run(maxArrivals=50, seed=CURRENT_STATE) != a   # not reseeded
 
 
 ################################################################################
@@ -215,7 +215,7 @@ def test_an_unknown_type_warns_and_is_markovian() -> None:
         f, notation = resolve_interarrival(None, 'E')
     assert notation == 'E'
     set_seed(2)
-    assert f(0) > 0
+    assert f() > 0
 
 
 ################################################################################
@@ -229,30 +229,42 @@ def test_notation_of_custom_functions() -> None:
     mine.notation = 'E'                       # type: ignore[attr-defined]
     assert notation_of(mine, 'D') == 'E'
     assert resolve_interarrival(None, None)[1] == 'M'
-    assert resolve_service(None, 'G', 2)[1] == 'G'
-    assert resolve_service(mine, None, 2)[1] == 'E'
-    assert resolve_service([mine, mine], None, 2)[1] == 'E'
+    assert [n for _, n in resolve_service(None, 'G', 2)] == ['G', 'G']
+    assert [n for _, n in resolve_service(mine, None, 2)] == ['E', 'E']
+    assert [n for _, n in resolve_service([mine, mine], None, 2)] == ['E', 'E']
 
 
 ################################################################################
-def test_functions_are_passed_the_number_in_system_if_they_ask() -> None:
-    ''' A required first argument receives it; none or a default does not'''
-    seen: list[int] = []
-
-    def wants(n: int) -> float:
-        ''' Records its argument'''
-        seen.append(n)
+def test_each_servers_function_keeps_its_own_notation() -> None:
+    ''' A list of service functions gives a (function, notation) per server'''
+    def fast() -> float:
+        ''' A custom time'''
         return 1.0
 
-    def default(rate: float = 3.0) -> float:
-        ''' Must not be given the number in the system'''
-        assert rate == 3.0
+    def slow() -> float:
+        ''' Another custom time'''
+        return 2.0
+    fast.notation = 'M'                       # type: ignore[attr-defined]
+    slow.notation = 'D'                       # type: ignore[attr-defined]
+    pairs = resolve_service([fast, slow], None, 2)
+    assert [n for _, n in pairs] == ['M', 'D']
+    assert [f() for f, _ in pairs] == [1.0, 2.0]
+
+
+################################################################################
+def test_functions_are_called_with_no_arguments() -> None:
+    ''' The time functions are called with nothing; a one-item list is ok'''
+    calls: list[tuple[Any, ...]] = []
+
+    def record(*args: Any) -> float:
+        ''' Records what it is given'''
+        calls.append(args)
         return 1.0
 
-    assert as_process(wants, 'f')(4) == 1.0 and seen == [4]
-    assert as_process(default, 'f')(4) == 1.0
-    assert as_process(lambda: [2.5], 'f')(0) == 2.5     # one-item list
-    assert as_process(lambda *a: 1, 'f')(0) == 1.0
+    assert as_process(record, 'f')() == 1.0 and calls == [()]
+    assert as_process(lambda: [2.5], 'f')() == 2.5      # one-item list
+    with pytest.raises(TypeError):
+        as_process(lambda n: 1.0, 'f')()                # wants an argument
 
 
 ################################################################################
@@ -263,7 +275,7 @@ def test_bad_times_from_a_function_are_rejected(
         value: Any, error: type[Exception]) -> None:
     ''' Times must be finite and non-negative numbers'''
     with pytest.raises(error):
-        as_process(lambda: value, 'f')(0)
+        as_process(lambda: value, 'f')()
 
 
 ################################################################################
@@ -347,7 +359,7 @@ def test_the_progress_bar_runs_and_finishes(
         monkeypatch: pytest.MonkeyPatch) -> None:
     ''' With a terminal the tqdm bar is made, advanced to 100% and closed'''
     import sys
-    module = sys.modules['pysimed.queues.msq']   # the name msq is the function
+    module = sys.modules['pysimed.models.msq']   # the name msq is the function
     made: list[Any] = []
     real = module._make_bar
 
@@ -370,9 +382,9 @@ def test_the_progress_bar_runs_and_finishes(
 
 ################################################################################
 def test_msq_is_public() -> None:
-    ''' Importable from the top of the package, with CURRENT'''
-    assert 'msq' in pysimed.__all__ and 'CURRENT' in pysimed.__all__
-    assert repr(CURRENT) == 'CURRENT'
+    ''' Importable from the top of the package, with CURRENT_STATE'''
+    assert 'msq' in pysimed.__all__ and 'CURRENT_STATE' in pysimed.__all__
+    assert repr(CURRENT_STATE) == 'CURRENT_STATE'
 
 
 ################################################################################

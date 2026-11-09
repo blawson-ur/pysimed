@@ -1,7 +1,7 @@
 import numpy
 
 from .rng_mt19937 import rng
-from ..utils._error_checks import _check_type
+from ..utils._error_checks import check_type
 
 # the smallest and largest values a U(0,1) variate may take: draws are
 # multiples of 2**-53, so these are the closest representable values to 0 and 1
@@ -14,7 +14,7 @@ def set_seed(seed: int | None = None) -> None:
     Parameters:
         seed: an integer initial seed, or None for system-supplied state
     '''
-    if seed is not None: _check_type(seed, int)
+    if seed is not None: check_type(seed, int)
     rng.set_seed(seed)
 
 ################################################################################

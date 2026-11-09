@@ -1,7 +1,6 @@
 ''' Default and user-supplied interarrival and service functions for queues'''
 from __future__ import annotations
 
-import inspect
 import math
 import warnings
 from collections.abc import Callable, Sequence
@@ -30,60 +29,52 @@ def default_function(ptype:       str,
         is_arrival:  True for the interarrival function, False for service
         num_servers: the number of servers (scales the service distribution)
     Returns:
-        a function of no arguments returning one time (callable)
+        a function returning one time (callable)
     '''
     from pysimed.generators import vexp, vunif
-    stream = 0 if is_arrival else 1
+
     if ptype not in KNOWN_TYPES:
         warnings.warn(
-            f"{'Inter-arrival' if is_arrival else 'Service'} time function "
+            f"{'Interarrival' if is_arrival else 'Service'} time function "
             f"'{ptype}' has no defaults. Using default Markovian "
             f'assumptions.', stacklevel=4)
         ptype = 'M'
+
+    stream = 0 if is_arrival else 1
+
     if ptype == 'M':
         rate = 1.0 if is_arrival else 10 / (9 * num_servers)
         return lambda: vexp(1, rate=rate, stream=stream)
+
     if ptype == 'G':
-        high = 2.0 if is_arrival else 1.8 * num_servers
-        return lambda: vunif(1, 0.0, high, stream=stream)
+        max_ = 2.0 if is_arrival else 1.8 * num_servers
+        return lambda: vunif(1, min_=0.0, max_=max_, stream=stream)
+
+    # ptype == 'D':
     fixed = 1.0 if is_arrival else 0.9 * num_servers
+
     return lambda: fixed
 
 
 ################################################################################
-def as_process(fcn: Callable[..., Any], name: str) -> Callable[[int], float]:
-    ''' Wrap a user's time function so it can be called as fcn(num_in_system)
+def as_process(fcn: Callable[..., Any], name: str) -> Callable[[], float]:
+    ''' Wrap a user's time function so each value it returns is checked
 
-    A function that takes no arguments, or whose first argument has a
-    default, is called with none; a function with a required first argument
-    is passed the number currently in the system, as in R. Each value it
-    returns is checked to be a finite non-negative number.
+    Each value it returns is checked to be a finite non-negative number.
 
     Parameters:
         fcn:  the user's function
         name: the argument name, used in error messages
     Returns:
-        a function of the number in the system returning a time (callable)
+        a function returning a time (callable)
     '''
-    try:
-        params = list(inspect.signature(fcn).parameters.values())
-    except (TypeError, ValueError):
-        params = []
-    first = params[0] if params else None
-    wants_n = first is not None and (
-        first.kind is first.VAR_POSITIONAL
-        or (first.kind in (first.POSITIONAL_ONLY, first.POSITIONAL_OR_KEYWORD)
-            and first.default is first.empty))
-
-    def call(num_in_system: int) -> float:
+    def call() -> float:
         ''' Call the user's function and check what it returns
 
-        Parameters:
-            num_in_system: the number of jobs currently in the system
         Returns:
             the time (float)
         '''
-        value = fcn(num_in_system) if wants_n else fcn()
+        value = fcn()
         if isinstance(value, (list, tuple)) and len(value) == 1:
             value = value[0]
         try:
@@ -118,19 +109,20 @@ def notation_of(fcn: Callable[..., Any], given: str | None) -> str:
 ################################################################################
 def resolve_interarrival(fcn:         Callable[..., Any] | None,
                          ptype:       str | None
-                        ) -> tuple[Callable[[int], float], str]:
+                        ) -> tuple[Callable[[], float], str]:
     ''' The interarrival function to simulate with, and its notation
 
     Parameters:
         fcn:   the user's function, or None for the default of ptype
         ptype: 'M', 'G', 'D' or None
     Returns:
-        the function of the number in the system, and its notation (tuple)
+        a tuple of (1) the interarrival-time function and (2) the notation
+        letter
     '''
     if fcn is None:
         ptype = ptype or 'M'
-        base = default_function(ptype, True)
-        return (lambda n: base()), ptype
+        base  = default_function(ptype, True)
+        return base, ptype
     if not callable(fcn):
         raise TypeError("'interarrivalFcn' must be a function")
     return as_process(fcn, 'interarrivalFcn'), notation_of(fcn, ptype)
@@ -140,8 +132,8 @@ def resolve_interarrival(fcn:         Callable[..., Any] | None,
 def resolve_service(fcn:         Callable[..., Any] | Sequence[Any] | None,
                     ptype:       str | None,
                     num_servers: int
-                   ) -> tuple[list[Callable[[int], float]], str]:
-    ''' The service function of each server, and the notation
+                   ) -> list[tuple[Callable[[], float], str]]:
+    ''' The service function of each server, each with its notation
 
     Parameters:
         fcn:         one function for all servers, a list of one per server,
@@ -149,20 +141,20 @@ def resolve_service(fcn:         Callable[..., Any] | Sequence[Any] | None,
         ptype:       'M', 'G', 'D' or None
         num_servers: the number of servers
     Returns:
-        the functions of the number in the system, one per server, and the
-        notation (tuple)
+        a list with one tuple per server: (service-time function, notation
+        letter)
     '''
     message = (f"'serviceFcn' must be one function or a list of length "
                f'{num_servers} of functions')
     if fcn is None:
         ptype = ptype or 'M'
-        base = default_function(ptype, False, num_servers)
-        return [(lambda n: base())] * num_servers, ptype
+        base  = default_function(ptype, False, num_servers)
+        return [(base, ptype)] * num_servers
     if callable(fcn):
-        return ([as_process(fcn, 'serviceFcn')] * num_servers,
-                notation_of(fcn, ptype))
+        return [(as_process(fcn, 'serviceFcn'),
+                 notation_of(fcn, ptype))] * num_servers
     if (not isinstance(fcn, (list, tuple)) or len(fcn) != num_servers
             or not all(callable(f) for f in fcn)):
         raise TypeError(message)
-    return ([as_process(f, f'serviceFcn[{k}]') for k, f in enumerate(fcn)],
-            notation_of(fcn[0], ptype))
+    return [(as_process(f, f'serviceFcn[{k}]'), notation_of(f, ptype))
+            for k, f in enumerate(fcn)]

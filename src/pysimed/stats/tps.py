@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from pysimed._validate import check_real
+from pysimed.utils._error_checks import validate
 
 
 ################################################################################
@@ -158,7 +158,7 @@ def quantileTPS(times:   Sequence[float],
     if np.isscalar(probs):
         probs = [probs]
     for p in probs:
-        check_real(p, 'probs', min=0, max=1)
+        validate(p, 'probs', type_=float, min_=0, max_=1)
     period = t[-1] - t[0]
     n = n[:len(intervals)] if len(n) == len(t) else n
     order = np.argsort(n, kind='stable')

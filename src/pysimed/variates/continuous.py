@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from pysimed._validate import check_quants, check_real, check_u
+from pysimed.utils._error_checks import check_quants, check_u, validate
 from pysimed.variates._distributions import norm_distribution
 from pysimed.variates._docs import inversion_docs
 from pysimed.variates._inversion import (DRAW, InversionResult, resolve_u,
@@ -62,10 +62,10 @@ def inorm(u:               float | Sequence[float] | None | Any = DRAW,
         ...                         linewidth=2, clip_on=False)
     '''
     u = check_u(resolve_u(u))
-    check_real(mean, 'mean')
-    check_real(sd, 'sd', minex=0)
+    mean = validate(mean, 'mean', type_=float)
+    sd = validate(sd, 'sd', type_=float, min_exclusive=0)
     check_quants(minPlotQuantile, maxPlotQuantile, 'minPlotQuantile',
-                 'maxPlotQuantile', minex=0, maxex=1)
+                 'maxPlotQuantile', min_exclusive=0, max_exclusive=1)
     return run_inversion(
         norm_distribution(mean, sd), u,
         min_plot_quantile=minPlotQuantile,

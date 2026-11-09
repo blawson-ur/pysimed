@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from pysimed._validate import check_quants, check_real, check_u
+from pysimed.utils._error_checks import check_quants, check_u, validate
 from pysimed.variates._distributions import binom_distribution
 from pysimed.variates._docs import inversion_docs
 from pysimed.variates._inversion import (DRAW, InversionResult, resolve_u,
@@ -53,14 +53,10 @@ def ibinom(u:                 float | Sequence[float] | None | Any = DRAW,
     for name, value in (('size', size), ('prob', prob)):
         if value is None:
             raise TypeError(f"ibinom() missing required argument: '{name}'")
-    check_real(size, 'size', minex=0)
-    if size != int(size):
-        raise ValueError(f"'size' must be positive integer value, "
-                         f'not {size}')
-    size = int(size)
-    check_real(prob, 'prob', min=0, max=1)
+    size = validate(size, 'size', type_=int, min_exclusive=0)
+    prob = validate(prob, 'prob', type_=float, min_=0, max_=1)
     check_quants(minPlotQuantile, maxPlotQuantile, 'minPlotQuantile',
-                 'maxPlotQuantile', min=0, max=1)
+                 'maxPlotQuantile', min_=0, max_=1)
     return run_inversion(
         binom_distribution(size, prob), u,
         min_plot_quantile=minPlotQuantile,

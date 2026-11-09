@@ -96,7 +96,7 @@ def setup_discrete(dist:             Distribution,
     '''
     import numpy as np
 
-    from pysimed._rcompat import axis_ticks
+    from pysimed.utils._rcompat import axis_ticks
     from pysimed.viz.panels.cdf_inversion import layout_cex
     from pysimed.viz.panels.discrete import (DiscreteCdfPanel,
                                              DiscreteEcdfPanel, PmfPanel)

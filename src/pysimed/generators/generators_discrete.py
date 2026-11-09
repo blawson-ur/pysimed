@@ -8,7 +8,7 @@
 # (scipy's geom counts trials, so use geom(p, loc = -1) to match R's qgeom)
 
 from .generators import rng, _generate_uniforms
-from ..utils._error_checks import _check_type, _check_range
+from ..utils._error_checks import check_type, check_range
 
 ################################################################################
 def vbinom(n:          int, 
@@ -36,15 +36,15 @@ def vbinom(n:          int,
         to the generated U(0,1) variates and the inverted binomial variates
         with corresponding size and probability
     '''
-    for _ in [n, size, stream]: _check_type(_, int)
-    _check_type(prob, float)
-    for _ in [antithetic, asDict]: _check_type(_, bool)
+    for _ in [n, size, stream]: check_type(_, int)
+    check_type(prob, float)
+    for _ in [antithetic, asDict]: check_type(_, bool)
 
     max_stream = rng.num_streams() - 1
-    _check_range(n,      min_ = 1,                    msg = f"vbinom: must generate at least one variate")
-    _check_range(size,   min_ = 0,                    msg = f"vbinom: number of trials must be >= 0")
-    _check_range(prob,   min_ = 0, max_ = 1,          msg = f"vbinom: must have 0 <= prob <= 1")
-    _check_range(stream, min_ = 0, max_ = max_stream, msg = f"vbinom: stream must be in [0,{max_stream}]")
+    check_range(n,      min_ = 1,                    msg = f"vbinom: must generate at least one variate")
+    check_range(size,   min_ = 0,                    msg = f"vbinom: number of trials must be >= 0")
+    check_range(prob,   min_ = 0, max_ = 1,          msg = f"vbinom: must have 0 <= prob <= 1")
+    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vbinom: stream must be in [0,{max_stream}]")
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)

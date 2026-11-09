@@ -10,7 +10,7 @@
 #          uniform, weibull_min
 
 from .generators import rng, _generate_uniforms
-from ..utils._error_checks import _check_type, _check_range
+from ..utils._error_checks import check_type, check_range
 
 ################################################################################
 def vunif(n:          int, 
@@ -37,14 +37,14 @@ def vunif(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted U(min_,max_) variates
     '''
-    for _ in [n, stream]:  _check_type(_, int)
-    for _ in [min_, max_]: _check_type(_, float)
-    for _ in [antithetic, asDict]: _check_type(_, bool)
+    for _ in [n, stream]:  check_type(_, int)
+    for _ in [min_, max_]: check_type(_, float)
+    for _ in [antithetic, asDict]: check_type(_, bool)
 
     max_stream = rng.num_streams() - 1
-    _check_range(n,      min_ = 1,                       msg = f"vunif: must generate at least one variate")
-    _check_range(max_,   min_ = min_,                    msg = f"vunif: must have min_ <= max_")
-    _check_range(stream, min_ = 0,    max_ = max_stream, msg = f"vunif: stream must be in [0,{max_stream}]")
+    check_range(n,      min_ = 1,                       msg = f"vunif: must generate at least one variate")
+    check_range(max_,   min_ = min_,                    msg = f"vunif: must have min_ <= max_")
+    check_range(stream, min_ = 0,    max_ = max_stream, msg = f"vunif: stream must be in [0,{max_stream}]")
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -93,14 +93,14 @@ def vexp(n:          int,
         to the generated U(0,1) variates and the inverted exponential variates
         with corresponding rate
     '''
-    for _ in [n, stream]:  _check_type(_, int)
-    _check_type(rate, float | int)
-    for _ in [antithetic, asDict]: _check_type(_, bool)
+    for _ in [n, stream]:  check_type(_, int)
+    check_type(rate, float | int)
+    for _ in [antithetic, asDict]: check_type(_, bool)
 
     max_stream = rng.num_streams() - 1
-    _check_range(n,      min_ = 1, msg = f"vexp: must generate at least one variate")
-    _check_range(rate,   min_ = 0, msg = f"vexp: must have rate > 0", include_min = False)
-    _check_range(stream, min_ = 0, max_ = max_stream, msg = f"vexp: stream must be in [0,{max_stream}]")
+    check_range(n,      min_ = 1, msg = f"vexp: must generate at least one variate")
+    check_range(rate,   min_ = 0, msg = f"vexp: must have rate > 0", include_min = False)
+    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vexp: stream must be in [0,{max_stream}]")
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)

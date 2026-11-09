@@ -16,7 +16,7 @@ import pysimed
 from pysimed import set_seed, vbinom, vexp, vunif
 from pysimed.generators.generators import _generate_uniforms
 from pysimed.generators.rng_mt19937 import BENCHMARK, rng
-from pysimed.utils._error_checks import _check_range, _check_type
+from pysimed.utils._error_checks import check_range, check_type
 
 pytestmark = pytest.mark.skipif(
     BENCHMARK, reason='these tests assume the numpy generator, not R via rpy2')
@@ -124,16 +124,16 @@ def test_argument_checks(call: Any, error: type[Exception]) -> None:
 ################################################################################
 def test_check_type_and_range_helpers() -> None:
     ''' The shared checkers accept good values and reject bad ones'''
-    _check_type(5, int)
-    _check_type(3.14, float)
-    _check_type(3, int | float)
+    check_type(5, int)
+    check_type(3.14, float)
+    check_type(3, int | float)
     with pytest.raises(TypeError):
-        _check_type('5', int)
-    _check_range(5, 0, 10)
+        check_type('5', int)
+    check_range(5, 0, 10)
     with pytest.raises(ValueError):
-        _check_range(11, 0, 10)
+        check_range(11, 0, 10)
     with pytest.raises(ValueError):
-        _check_range(0, 0, 10, include_min=False)
+        check_range(0, 0, 10, include_min=False)
 
 
 ################################################################################
@@ -168,10 +168,10 @@ def test_unknown_attribute_still_raises() -> None:
 ################################################################################
 def test_numpy_numbers_are_accepted() -> None:
     ''' numpy integers, floats and bools stand in for their Python types'''
-    _check_type(np.int64(4), int)
-    _check_type(np.float32(1.5), float)
-    _check_type(np.int32(2), float)           # an integer may act as a float
-    _check_type(np.True_, bool)
+    check_type(np.int64(4), int)
+    check_type(np.float32(1.5), float)
+    check_type(np.int32(2), float)           # an integer may act as a float
+    check_type(np.True_, bool)
     set_seed(3)
     assert len(vexp(np.int64(5), rate=np.float64(2.0))) == 5
     assert len(vunif(np.int32(3), np.float32(0.0), np.float32(2.0))) == 3
@@ -185,9 +185,9 @@ def test_wrong_types_raise_type_error_not_key_error() -> None:
                        ('a', float), (None, int), ([1], int),
                        (np.int64(1), str)]:
         with pytest.raises(TypeError):
-            _check_type(obj, type_)
+            check_type(obj, type_)
     with pytest.raises(TypeError):
-        _check_type(True, int | float)
+        check_type(True, int | float)
 
 
 ################################################################################
@@ -195,24 +195,24 @@ def test_a_bool_is_not_a_number() -> None:
     ''' True and False are rejected where numbers are expected (as in R)'''
     for type_ in (int, float, complex):
         with pytest.raises(TypeError):
-            _check_type(True, type_)
+            check_type(True, type_)
         with pytest.raises(TypeError):
-            _check_type(np.False_, type_)
-    _check_type(True, bool)                   # but fine where a bool is wanted
-    _check_type(False, bool | str)
+            check_type(np.False_, type_)
+    check_type(True, bool)                   # but fine where a bool is wanted
+    check_type(False, bool | str)
 
 
 ################################################################################
 def test_check_range_message_uses_the_right_symbols() -> None:
     ''' The error text reflects include_min and include_max separately'''
     with pytest.raises(ValueError, match=r'11 \(arg\) <= 10 \(max\)'):
-        _check_range(11, 0, 10)
+        check_range(11, 0, 10)
     with pytest.raises(ValueError, match=r'10 \(arg\) < 10 \(max\)'):
-        _check_range(10, 0, 10, include_max=False)
+        check_range(10, 0, 10, include_max=False)
     with pytest.raises(ValueError, match=r'0 \(arg\) > 0 \(min\)'):
-        _check_range(0, 0, 10, include_min=False)
+        check_range(0, 0, 10, include_min=False)
     with pytest.raises(ValueError, match=r'-1 \(arg\) >= 0 \(min\)$'):
-        _check_range(-1, 0, 10, include_max=False)   # only the min is broken
+        check_range(-1, 0, 10, include_max=False)   # only the min is broken
 
 
 ################################################################################
