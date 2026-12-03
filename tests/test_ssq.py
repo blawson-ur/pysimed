@@ -45,28 +45,59 @@ def run(**kwargs: Any) -> dict[str, Any]:
 ################################################################################
 @pytest.mark.parametrize('case', CASES, ids=[c['name'] for c in CASES])
 def test_trace_runs_match_r(case: dict[str, Any]) -> None:
-    ''' Every statistic and series equals R's, for the same event times'''
+    ''' Every statistic and list equals R's (2.1.0), for the same event times
+    '''
     out = run(interarrivalFcn=trace(case['ia']), serviceFcn=trace(case['sv']),
               **case['args'])
+    assert set(case['r']) == set(out)
     for key, expected in case['r'].items():
-        got = out[key]
-        if key == 'avgSojourn' and out['customerDepartures'] == 0:
-            continue                  # R is wrong here: see the test below
-        if key == 'sojournTimes' and out['customerDepartures'] == 0:
-            continue
-        if np.ndim(expected) and len(expected) == len(got) - 1:
+        got = np.atleast_1d(np.asarray(out[key], dtype=float))
+        want = np.atleast_1d(np.asarray(expected, dtype=float))  # "NaN" -> nan
+        if len(want) == len(got) - 1:
             got = got[:-1]            # R's series are one short at maxTime
-        assert np.allclose(got, expected, rtol=1e-10, atol=1e-12), key
+        assert got.shape == want.shape, key
+        assert np.allclose(got, want, rtol=1e-10, atol=1e-12,
+                           equal_nan=True), key
 
 
 ################################################################################
-def test_no_departures_has_no_sojourn_time() -> None:
-    ''' R's 1:0 slice gives the first job's sojourn (2 here); there is none'''
+@pytest.mark.parametrize('case', CASES, ids=[c['name'] for c in CASES])
+def test_per_arrival_and_per_completed_job_lists(
+        case: dict[str, Any]) -> None:
+    ''' Per arrival: interarrival times, rejected. Per completed job: the
+    rest (so a job still in service at the end is not in them)'''
+    out = run(interarrivalFcn=trace(case['ia']), serviceFcn=trace(case['sv']),
+              **case['args'])
+    assert len(out['interarrivalTimes']) == out['numArrivals']
+    assert len(out['rejected']) == out['numArrivals']
+    assert sum(out['rejected']) == out['numRejections']
+    for key in ('startTimes', 'waitTimes', 'serviceTimes', 'sojournTimes'):
+        assert len(out[key]) == out['numDepartures'], key
+    sojourn = [w + s for w, s in zip(out['waitTimes'], out['serviceTimes'])]
+    assert np.allclose(out['sojournTimes'], sojourn)
+
+
+################################################################################
+def test_no_completed_jobs_gives_nan_averages_and_empty_lists() -> None:
+    ''' One job begins service but does not finish: nothing completed'''
     out = run(maxTime=0.05, interarrivalFcn=trace([0.04, 0.2]),
               serviceFcn=trace([2.0, 1.0]))
-    assert out['customerDepartures'] == 0
-    assert out['sojournTimes'] == []
-    assert math.isnan(out['avgSojourn'])
+    assert out['numArrivals'] == 1 and out['numDepartures'] == 0
+    for key in ('startTimes', 'waitTimes', 'serviceTimes', 'sojournTimes'):
+        assert out[key] == [], key
+    assert math.isnan(out['avgWait']) and math.isnan(out['avgSojourn'])
+
+
+################################################################################
+def test_a_job_in_service_at_the_end_is_not_counted_as_completed() -> None:
+    ''' Jobs arrive every 1, service takes 3: when time runs out at 7, job 2
+    has just completed at 7 and job 3, which began at 7, has not'''
+    out = run(maxTime=7, interarrivalFcn=trace([1.0]),
+              serviceFcn=trace([3.0]))
+    assert out['numArrivals'] == 6 and out['numDepartures'] == 2
+    assert out['startTimes'] == [1.0, 4.0]
+    assert out['waitTimes'] == [0.0, 2.0]
+    assert out['avgWait'] == 1.0 and out['avgSojourn'] == 4.0
 
 
 ################################################################################
@@ -89,13 +120,55 @@ def test_arrival_wins_a_tie_with_a_departure() -> None:
 
 
 ################################################################################
-def test_rejections_take_a_job_number() -> None:
+def test_rejected_arrivals_are_flagged_and_not_served() -> None:
     ''' With room for one, jobs arriving while it is busy are rejected'''
     out = run(maxArrivals=6, maxInSystem=1, interarrivalFcn=trace([1.0]),
               serviceFcn=trace([2.5]))
-    assert out['customerArrivals'] == 6
-    assert out['customerDepartures'] == 2
+    assert out['numArrivals'] == 6
+    assert out['numDepartures'] == 2
+    assert out['numRejections'] == 4
+    assert out['rejected'] == [False, True, True, False, True, True]
+    assert out['startTimes'] == [1.0, 4.0]
     assert out['waitTimes'] == [0.0, 0.0]
+    accepted = [i for i, rej in enumerate(out['rejected']) if not rej]
+    assert accepted[:len(out['waitTimes'])] == [0, 3]  # arrivals served
+
+
+################################################################################
+@pytest.mark.parametrize('flag, key', [('saveInterarrivalTimes',
+                                         'interarrivalTimes'),
+                                        ('saveRejected', 'rejected'),
+                                        ('saveStartTimes', 'startTimes'),
+                                        ('saveServiceTimes', 'serviceTimes'),
+                                        ('saveWaitTimes', 'waitTimes'),
+                                        ('saveSojournTimes', 'sojournTimes')])
+def test_a_list_is_returned_only_when_asked_for(flag: str, key: str) -> None:
+    ''' Each save... flag adds exactly its list; saveAllStats adds them all
+    '''
+    quiet = dict(showOutput=False, showProgress=False, seed=5, maxArrivals=10)
+    assert key not in ssq(**quiet)
+    assert key in ssq(**quiet, **{flag: True})
+    assert key in ssq(**quiet, saveAllStats=True)
+
+
+################################################################################
+def test_draws_occur_in_the_order_r_uses() -> None:
+    ''' At an arrival the next interarrival time is drawn before the
+    service time of a job that begins service (as R's ssq does)'''
+    drawn: list[str] = []
+
+    def interarrival() -> float:
+        ''' Note the draw, and wait one unit'''
+        drawn.append('interarrival')
+        return 1.0
+
+    def service() -> float:
+        ''' Note the draw, and take five units'''
+        drawn.append('service')
+        return 5.0
+    run(maxArrivals=2, interarrivalFcn=interarrival, serviceFcn=service)
+    assert drawn == ['interarrival', 'interarrival', 'service',
+                     'interarrival', 'service']
 
 
 ################################################################################
@@ -160,10 +233,17 @@ def test_negative_time_from_a_function_is_refused() -> None:
 
 ################################################################################
 def test_summary_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
-    ''' showOutput prints the statistics, one per line'''
-    ssq(maxArrivals=10, seed=1, showProgress=False)
+    ''' showOutput prints each result under the name of its dict key'''
+    out = ssq(maxArrivals=10, maxInSystem=2, seed=1, showProgress=False)
     text = capsys.readouterr().out
-    assert 'customer arrivals:     10' in text and 'utilization:' in text
+    for key in ('numArrivals', 'numDepartures', 'numRejections',
+                'simulationEndTime', 'avgWait', 'avgSojourn',
+                'avgNumInSystem', 'avgNumInQueue', 'utilization'):
+        assert f"'{key}':" in text, key
+        assert key in out
+    assert f"'numArrivals':       {out['numArrivals']}" in text
+    ssq(maxArrivals=10, seed=1, showProgress=False, showOutput=False)
+    assert capsys.readouterr().out == ''
 
 
 ################################################################################

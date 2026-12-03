@@ -117,6 +117,16 @@ class Player:
                          num_steps is unbounded
         show_counter:    show the step counter (e.g., 21/100) in the upper
                          right corner of the window
+        end_fn:          for a run whose length is not known in advance:
+                         called when the user asks for the end; it finishes
+                         the run and returns the last step
+        jump_fn:         maps the number a user types after "jump" to a step;
+                         raises ValueError with a message if it cannot (used
+                         when "jump N" does not mean step N)
+        jump_label:      what the jump number counts (e.g., "step")
+        terminal_commands: extra commands typed in the terminal that take a
+                         rest-of-the-line argument, as name -> (usage, help
+                         text, function of the argument text)
     '''
 
     def __init__(self,
@@ -132,7 +142,13 @@ class Player:
                  terminal_reader: Callable[[], str | None] | None = None,
                  print_fn:        Callable[[str], None] = print,
                  step_cap:        float = math.inf,
-                 show_counter:    bool = True
+                 show_counter:    bool = True,
+                 end_fn:          Callable[[], int] | None = None,
+                 jump_fn:         Callable[[int], int] | None = None,
+                 jump_label:      str = 'step',
+                 terminal_commands: dict[str, tuple[str, str,
+                                                    Callable[[str], None]]]
+                                    | None = None
                 ) -> None:
         self.scene:      BaseScene = scene
         self.frame_fn:   Callable[[int], Any] = frame_fn
@@ -143,6 +159,12 @@ class Player:
         self.key_source: Iterable[str] | None = key_source
         self.step_cap:   float = step_cap
         self.show_counter: bool = show_counter
+        self.end_fn:     Callable[[], int] | None = end_fn
+        self.jump_fn:    Callable[[int], int] | None = jump_fn
+        self.jump_label: str = jump_label
+        self.terminal_commands: dict[
+            str, tuple[str, str, Callable[[str], None]]] \
+            = dict(terminal_commands or {})
         self.i:          int = 1
         self.num_steps:  float = math.inf
         self.done:       bool = False
@@ -164,6 +186,14 @@ class Player:
             elif os.name != 'nt' and sys.stdin is not None \
                     and sys.stdin.isatty():
                 self._reader = stdin_reader(sys.stdin)
+
+    def say(self, text: str) -> None:
+        ''' Print a message where the player prints its own
+
+        Parameters:
+            text: the message
+        '''
+        self._print(text)
 
     def _limit(self) -> float:
         ''' The last step the user may reach (float)'''
@@ -194,7 +224,10 @@ class Player:
         elif key == 'q':
             self.done = True
         elif key == 'e':
-            if math.isinf(self.num_steps):
+            if self.end_fn is not None:
+                self.num_steps = self.end_fn()
+                self.i = int(self._limit())
+            elif math.isinf(self.num_steps):
                 self.i = int(min(self.period * math.ceil(self.i / self.period),
                                  self._limit()))
             else:
@@ -222,7 +255,13 @@ class Player:
             self._jumping = False
         elif key == 'enter':
             target = int(self._buffer) if self._buffer else 0
-            if 1 <= target <= self._limit():
+            if self.jump_fn is not None:
+                try:
+                    self.i = self.jump_fn(target)
+                    self._jumping, self._message = False, ''
+                except ValueError as err:
+                    self._message, self._buffer = str(err), ''
+            elif 1 <= target <= self._limit():
                 self.i, self._jumping, self._message = target, False, ''
             else:
                 self._message = f'step must be in [1, {self._limit()}]'
@@ -256,9 +295,19 @@ class Player:
         ''' Go straight to a step, as the terminal's "jump N" does
 
         Parameters:
-            target: the step to show, in [1, num_steps]
+            target: the step to show, in [1, num_steps] (or what jump_fn
+                    accepts)
         '''
-        if 1 <= target <= self._limit():
+        if self.jump_fn is not None:
+            try:
+                self.i = self.jump_fn(target)
+            except ValueError as err:
+                self._print(str(err))
+                return
+            self._jumping, self._message = False, ''
+            self._redraw()
+            self._announce()
+        elif 1 <= target <= self._limit():
             self.i, self._jumping, self._message = target, False, ''
             self._redraw()
             self._announce()
@@ -282,9 +331,14 @@ class Player:
                 self.jump_to(int(words[1]))
             except (IndexError, ValueError):
                 self._print("'jump' needs a step number (e.g., 'jump 5')")
+        elif cmd in self.terminal_commands:
+            self.terminal_commands[cmd][2](line.strip()[len(cmd):].strip())
         elif cmd in ('h', 'help', '?'):
-            width = max(len(k) for k, _ in TERMINAL_ROWS)
-            for key, text in TERMINAL_ROWS:
+            rows = TERMINAL_ROWS[:4] + [
+                (usage, text) for usage, text, _
+                in self.terminal_commands.values()] + TERMINAL_ROWS[4:]
+            width = max(len(k) for k, _ in rows)
+            for key, text in rows:
                 self._print(f'    {key:<{width}}   {text}')
         else:
             self._print(f"unknown command '{line.strip()}'; "
@@ -365,7 +419,7 @@ class Player:
         self.scene.render(self.frame_fn(self.i))
         tail = ''
         if self._jumping and not self.done:
-            text = f'jump to step: {self._buffer}'
+            text = f'jump to {self.jump_label}: {self._buffer}'
             tail = f'   (ENTER go, ESC cancel)  {self._message}'
         elif self.done:
             text = ''
@@ -551,19 +605,23 @@ class Player:
     def _run_timed(self) -> int:
         ''' Show each step for plot_delay seconds
 
+        The last step may become known only while running (see end_fn), so
+        the limit is checked after each step is drawn.
+
         Returns:
             the last step shown (int)
         '''
         plt.show(block=False)
-        last = int(self.num_steps)
         plt.pause(0.1)    # a new window needs longer than 1 ms to come up
-        for self.i in range(1, last + 1):
+        self.i = 1
+        while True:
             if not self.scene.is_open():
                 return self.i - 1
             self.scene.render(self.frame_fn(self.i))
-            if self.i < last:
-                plt.pause(self.plot_delay)
-        return last
+            if self.i >= self._limit():
+                return self.i
+            plt.pause(self.plot_delay)
+            self.i += 1
 
     def _run_interactive(self) -> int:
         ''' Show the window and handle keys until the user finishes

@@ -11,9 +11,9 @@ import pytest
 
 import pysimed
 from pysimed import CURRENT_STATE, msq, set_seed
-from pysimed.models._defaults import (as_process, default_function,
-                                      notation_of, resolve_interarrival,
-                                      resolve_service)
+from pysimed.models._defaults import (SimState, default_function,
+                                      make_state_fcn, notation_of,
+                                      resolve_interarrival, resolve_service)
 
 CASES = json.loads((Path(__file__).parent / 'data' / 'msq_r_cases.json')
                    .read_text())
@@ -215,7 +215,7 @@ def test_an_unknown_type_warns_and_is_markovian() -> None:
         f, notation = resolve_interarrival(None, 'E')
     assert notation == 'E'
     set_seed(2)
-    assert f() > 0
+    assert f(SimState(0.0, 0, 0, 0)) > 0
 
 
 ################################################################################
@@ -248,23 +248,8 @@ def test_each_servers_function_keeps_its_own_notation() -> None:
     slow.notation = 'D'                       # type: ignore[attr-defined]
     pairs = resolve_service([fast, slow], None, 2)
     assert [n for _, n in pairs] == ['M', 'D']
-    assert [f() for f, _ in pairs] == [1.0, 2.0]
-
-
-################################################################################
-def test_functions_are_called_with_no_arguments() -> None:
-    ''' The time functions are called with nothing; a one-item list is ok'''
-    calls: list[tuple[Any, ...]] = []
-
-    def record(*args: Any) -> float:
-        ''' Records what it is given'''
-        calls.append(args)
-        return 1.0
-
-    assert as_process(record, 'f')() == 1.0 and calls == [()]
-    assert as_process(lambda: [2.5], 'f')() == 2.5      # one-item list
-    with pytest.raises(TypeError):
-        as_process(lambda n: 1.0, 'f')()                # wants an argument
+    state = SimState(0.0, 0, 0, 0)
+    assert [f(state) for f, _ in pairs] == [1.0, 2.0]
 
 
 ################################################################################
@@ -275,7 +260,7 @@ def test_bad_times_from_a_function_are_rejected(
         value: Any, error: type[Exception]) -> None:
     ''' Times must be finite and non-negative numbers'''
     with pytest.raises(error):
-        as_process(lambda: value, 'f')()
+        make_state_fcn(lambda: value, 'f')(SimState(0.0, 0, 0, 0))
 
 
 ################################################################################

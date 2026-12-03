@@ -26,11 +26,11 @@ Where the Python port differs from the R code, and why.
   *started*, one per departure, which are not the jobs that *departed* when a
   later job finishes first (several servers); the port reports the jobs that
   departed, in order of starting (identical for one server).
-- `ssq`: with no departures R's `[1:numDepartures]` is `[1:0]`, which selects
-  the first job, so `avgSojourn` is that job's sojourn time (verified); the
-  port gives `NaN` and an empty `sojournTimes`. For a run ended by `maxTime`,
-  R's `numInSystemN` comes up one entry short of `numInSystemT` (a lazily
-  evaluated argument, as in `msq`); the port keeps them equal.
+- `ssq`: R 2.1.0 fixed the zero-departure `avgSojourn` and the sojourn
+  statistics, and the port follows 2.1.0 (completed jobs only, `numRejections`,
+  the per-job lists, `NaN` for an average over no departures). For a run ended
+  by `maxTime`, R's `numInSystemN` comes up one entry short of `numInSystemT`
+  (a lazily evaluated argument, as in `msq`); the port keeps them equal.
 - `msq`: R's per-server status series (`serverStatusT`/`N`) begin with a
   duplicate (0, 0) point; the port has one. For a run ended by `maxTime`, R's
   `numInSystemN` and `numInQueueN` come out one entry shorter than their times
@@ -131,3 +131,56 @@ Where the Python port differs from the R code, and why.
   port refused a float for `lehmer` and the seeds).
 - R's `checkVal` has a `define` argument that is passed at some call sites
   but never reaches the message; the port has no equivalent.
+
+## State-aware interarrival and service functions (`ssq`, `msq`)
+- As in R 2.1.0, a user's function may take parameters named `time` (or `t`),
+  `numInSystem` (or `numInSys`, `numSys`), `numInQueue` (or `numQueue`) and
+  `numRejections` (or `rejections`, `numRejects`, `rejects`), matched by name.
+  pysimed also accepts the snake_case spellings (`num_in_system`,
+  `num_in_sys`, `num_sys`, `num_in_queue`, `num_queue`, `num_rejections`,
+  `num_rejects`).
+- An unsupported required parameter, or two names for one quantity, raises a
+  `TypeError` (R uses `stop`). A positional-only parameter cannot be matched
+  by name, so it is treated as unsupported.
+- R guesses the queue notation ("M", "G", "D") by reading the first line of
+  the function's source; pysimed does not read source, so a long one-line
+  function cannot make it fail (see the R bug log).
+
+## The animation of `ssq`
+- It is drawn with matplotlib and follows `defaultPlotSSQ` and
+  `defaultPlotSkyline` (positions, colors, text, the rejection path, the
+  progress bar, `shape`'s curved arrow heads and rounded server). The fonts
+  differ, since R and matplotlib use different ones.
+- The window is larger than R's (5.5 by 6 inches): the picture is 7.5 by 6.8
+  inches, shown 1.1 times larger, with a strip below it for the status line
+  and key legend. The width gives long job numbers room, and the height keeps
+  R's proportions (`WIDTH`, `HEIGHT` and `ZOOM` in `_ssq_animation.py`).
+- Job boxes are taller than R's (half-height 11, R's is 8.25), and a box is
+  widened for a long number (R's lets a number of five or more digits touch its
+  sides); the font is never shrunk, as in R.
+- Jobs waiting in the queue are drawn with an even gap between them (R's touch
+  for single digits, and are further apart for two digits).
+- The corners of the queue outline are drawn as one mitered line, so they are
+  filled (R's separate segments leave a notch).
+- The skyline uses R's plot region (the data's range plus 4% each side) and
+  R's axis positions, with two changes. The vertical axis stands a little left
+  of the data (0.14 inch into the region) so the lines do not run into it, and
+  the horizontal axis runs from it to the end of the region. And `y = 0` is
+  kept a fixed height above the horizontal axis; R's lower limit
+  (`-0.3 * max`) lets `y = 0` sink onto the axis, so the curve crosses it,
+  whenever the averages stretch the range (an R bug).
+- Stepping is by keys in the window as well as by commands typed in the
+  terminal (`n`, `b`, `jump N`, `e`, `q`, `h` and `job N`); R only reads the
+  terminal. As in R, `jump N` goes to the arrival of job N, `e` runs to the end
+  (with a progress bar), and `q` stops the simulation where it is, the
+  statistics being those of the run so far. Closing the window is a `q`.
+- The skyline legend always lists "Avg". R's legend leaves it out when the
+  system skyline is off (a logical index recycled by `[show]`), although the
+  dashed averages are drawn.
+- The queue title closes its parenthesis when only `maxInSystem` is finite
+  (`M / M / 1  (K = 4)`); R leaves it open.
+- `maxEventsPerSkyline` sets how many events the skyline shows (R accepts it
+  but does not use it).
+- Not provided: `plotQueueFcn`, `plotSkylineFcn` and `respectLayout` (use
+  matplotlib directly for other drawings), and `jobImage`, which warns and is
+  ignored.

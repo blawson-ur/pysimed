@@ -107,9 +107,13 @@ def msq(maxArrivals:           float = math.inf,
         numServers:            number of servers, from 1 to 24
         serverSelection:       how to choose among idle servers (see above)
         interarrivalFcn:       function giving interarrival times. Default:
-                               by interarrivalType
-        serviceFcn:            function giving service times, or a list of
-                               one function per server. Default: by
+                               by interarrivalType. It may have no
+                               parameters or parameters named for the state
+                               of the simulation (time, numInSystem,
+                               numInQueue, numRejections); see ssq
+        serviceFcn:            function giving service times (with the same
+                               state-aware parameters), or a list of one
+                               function per server. Default: by
                                serviceType
         interarrivalType:      'M' (exponential, rate 1), 'G' (uniform on
                                (0, 2)) or 'D' (always 1), for the default

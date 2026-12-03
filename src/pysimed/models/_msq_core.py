@@ -14,14 +14,16 @@ import math
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from pysimed.models._defaults import SimState
+
 SELECTIONS: tuple[str, ...] = ('LRU', 'LFU', 'CYC', 'RAN', 'ORD')
 
 
 ################################################################################
 def simulate(num_servers:    int,
              selection:      str,
-             interarrival:   Callable[[], float],
-             services:       Sequence[Callable[[], float]],
+             interarrival:   Callable[[SimState], float],
+             services:       Sequence[Callable[[SimState], float]],
              max_time:       float,
              max_arrivals:   float,
              max_departures: float,
@@ -337,7 +339,7 @@ def simulate(num_servers:    int,
 
     # generate initial arrival time, and save the first interarrival to
     # be added below to the list of saved arrivals
-    curr_iar = interarrival()
+    curr_iar = interarrival(SimState(t_current, 0, 0, 0))
     arrivals_cal['time'] = t_current + curr_iar
     arrivals_cal['state'] = 1          # indicate that arrivals are permitted
 
@@ -376,8 +378,12 @@ def simulate(num_servers:    int,
                 curr_in_service.append(False)       # assume not in svc yet
 
                 # the next interarrival is generated here (not after the
-                # if/else) to keep the draws in the order of the original ssq
-                curr_iar = interarrival()
+                # if/else) to keep the draws in the order of the original ssq;
+                # the same state is used for a service time drawn below
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_iar = interarrival(sim_state)
                 arrivals_cal['time'] += curr_iar
 
                 # handle end-of-simulation scenarios
@@ -388,7 +394,7 @@ def simulate(num_servers:    int,
                 # if the system was not full, get a service time immediately
                 if num_in_system <= num_servers:
                     s = find_a_server()
-                    curr_svc = services[s]()
+                    curr_svc = services[s](sim_state)
 
                     servers_cal[s]['time'] = t_current + curr_svc
                     servers_cal[s]['state'] = 1   # INDICATE SERVER IS BUSY
@@ -413,7 +419,10 @@ def simulate(num_servers:    int,
                 num_rejects += 1
 
                 # see comment above RE having moved this...
-                curr_iar = interarrival()
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_iar = interarrival(sim_state)
                 arrivals_cal['time'] += curr_iar
                 if (arrivals_cal['time'] >= max_time
                         or num_arrivals == max_arrivals):
@@ -447,7 +456,10 @@ def simulate(num_servers:    int,
 
             if num_in_system >= num_servers:
                 # generate the current service time for the queue
-                curr_svc = services[s]()
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_svc = services[s](sim_state)
                 servers_cal[s]['time'] = t_current + curr_svc
 
                 # the next job to start is the first one not in service
