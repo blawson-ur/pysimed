@@ -10,6 +10,7 @@ from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
 
 from pysimed.utils._rcompat import r_pretty
+from pysimed.viz.panels._axes_util import trim_ticks
 from pysimed.viz.panels.base import Panel
 
 # line colors and widths, as in R's simcolors$sky
@@ -28,7 +29,8 @@ Y_AXIS_AT:   float = 0.14        # inches right of the left of the region
 
 
 class SkylineState(Protocol):
-    ''' Attributes SkylinePanel reads from a state'''
+    ''' Attributes SkylinePanel reads from a state (a multiple-server queue
+    also has nums_in_queue and nums_in_server, which it uses if present)'''
     times:          Sequence[float]
     nums_in_system: Sequence[int]
     n_times:        int
@@ -95,9 +97,15 @@ class SkylinePanel(Panel):
         n = state.n_times
         times = list(state.times[:n])
         in_sys = [int(v) for v in state.nums_in_system[:n]]
+        # a multiple-server queue gives its own series for the queue and for
+        # the servers; for one server they follow from the number in system
+        in_queue = getattr(state, 'nums_in_queue', None)
+        in_server = getattr(state, 'nums_in_server', None)
         series = (in_sys,
-                  [max(0, v - 1) for v in in_sys],      # in the queue
-                  [1 if v > 0 else 0 for v in in_sys])  # in the server
+                  [int(v) for v in in_queue[:n]] if in_queue is not None
+                  else [max(0, v - 1) for v in in_sys],       # in the queue
+                  [int(v) for v in in_server[:n]] if in_server is not None
+                  else [1 if v > 0 else 0 for v in in_sys])   # in the server
         lo = 0 if state.end_of_sim else max(n - 1 - self.max_events, 0)
         t_sub = times[lo:]
         sub = [s[lo:] for s in series]
@@ -178,7 +186,9 @@ class SkylinePanel(Panel):
         for side in ('top', 'right'):
             ax.spines[side].set_visible(False)
         lo, hi = ax.get_xlim()
-        pretty = [float(v) for v in r_pretty(*x_range)]
+        # a last tick beyond the data is left off (as in ssqvis)
+        pretty, _ = trim_ticks([float(v) for v in r_pretty(*x_range)],
+                               x_range[1])
         x_ticks = [v for v in pretty if lo <= v <= hi]
         y_ticks: list[float] = [float(v) for v in
                                 range(int(np.floor(y_top)) + 1)]
@@ -189,9 +199,11 @@ class SkylinePanel(Panel):
         y_col = Y_AXIS_AT * 100 / (x1 - x0)         # axes fraction
         ax.spines['bottom'].set_position(('axes', X_AXIS_AT * 100 / (y1 - y0)))
         ax.spines['left'].set_position(('axes', y_col))
-        # the horizontal axis runs from the vertical one to the last of
-        # pretty's marks or the edge of the region, whichever comes first
-        end = min(pretty[-1], hi)
+        # the horizontal axis runs from the vertical one to where the curves
+        # stop (the right edge of the data, in line with the border of the
+        # queue picture above), so it is the same length in every frame
+        # whatever the ticks that happen to fall in it
+        end = x_range[1]
         ax.spines['bottom'].set_bounds(lo + y_col * (hi - lo), end)
         if self.axis_label:
             ax.annotate(self.axis_label, xy=(end, X_AXIS_AT * 100 / (y1 - y0)),

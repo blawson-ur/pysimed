@@ -26,10 +26,39 @@ POINTS_PER_SIZE: float = 0.66
 DIGIT_IN:   float = 0.0875
 JOB_PAD_IN: float = 0.047
 JOB_HALF_HEIGHT: float = 11.0        # taller than R's 8.25 (ScaleFont(150))
+# the server, taller than R's (30) to hold the service time above the job and
+# the completion time below it
+SERVER_HALF_HEIGHT: float = 40.0
+SERVER_LABEL_DY:    float = 25.0     # of those labels from the middle
+# the server is wider than R's (its left end stays beside the queue) so that
+# a completion time such as "c_9945 = 9999.876" stays inside it however long
+# the run; its middle, and the departure path, move right to make room
+SERVER_X:           float = 146.0
+SERVER_RADX:        float = 20.0
+# the queue and the server stand 9 units further left than R's, which leaves
+# room on the right for the job that has just left: its box (EXIT_GAP from the
+# server) and then the tip of the departure arrow, a border's gap from the edge
+QUEUE_END:          float = 119.0
+OUT_START:          float = SERVER_X + SERVER_RADX + 5     # the server's edge
+OUT_END:            float = 193.2
+EXIT_GAP:           float = 2.0
 
 
-# a little room between neighboring jobs in the queue (plot units)
-QUEUE_GAP: float = 2.5
+# the least room between neighboring jobs in the queue (plot units)
+QUEUE_GAP: float = 1.5
+# the clock's height (R's is 165 in ssq and 160 in msq), which gives the same
+# room above the clock as there is between the "n(t)" text and the progress
+# bar below
+CLOCK_Y: float = 159.43
+# the progress bar's bottom, just inside the panel's border (R's is 10, which
+# leaves a gap below the bar)
+BAR_BOTTOM: float = 0.4
+# half the width of a job's box in the queue, at least
+QUEUE_JOB_HW: float = 5.4
+# where the queue's lines begin, and the room left between them and the
+# leftmost job
+QUEUE_START: float = 30.0
+QUEUE_MARGIN: float = 1.0
 
 
 class QueueState(Protocol):
@@ -42,6 +71,7 @@ class QueueState(Protocol):
     progress:       float
     num_rejections: int
     service_time:   float
+    completion_time: float
 
 
 ################################################################################
@@ -65,6 +95,8 @@ class QueuePanel(Panel):
     arrival path'''
 
     border: bool = False
+    # x of the middle of the first waiting job, beside the server
+    queue_first_x: float = QUEUE_END + 6
 
     ############################################################################
     def draw(self, ax: Axes, state: QueueState) -> None:
@@ -74,15 +106,16 @@ class QueuePanel(Panel):
             ax:    the Axes for this panel (data coordinates 0..200)
             state: an object with time, curr_system (job numbers, the job in
                    service first), new_dropped and new_served (0 for none),
-                   next_to_enter, progress, num_rejections and service_time
+                   next_to_enter, progress, num_rejections, service_time and
+                   completion_time
         '''
         P.blank_axes(ax)
         ax.add_patch(Rectangle((0, 0), 200, 200, fill=False, edgecolor='grey',
                                linewidth=2, clip_on=False))
         n = len(state.curr_system)
         per_cm = self._units_per_cm()
-        self._text(ax, f'System Clock: t = {pround(state.time)}', 80, 165, 25,
-                   size=18)
+        self._text(ax, f'System Clock: t = {pround(state.time)}', 80, CLOCK_Y,
+                   25, size=18)
 
         if state.new_dropped > 0:                    # the rejection path
             P.arrow(ax, 25, 100, 25, 70, per_cm=per_cm)
@@ -90,21 +123,50 @@ class QueuePanel(Panel):
 
         # the queue's slot: each side runs to the server and turns in, as one
         # line so that the corner is filled
-        P.polyline(ax, [(30, 73), (128, 73), (128, 80)], lw=2)
-        P.polyline(ax, [(30, 127), (128, 127), (128, 120)], lw=2)
+        P.polyline(ax, [(30, 73), (QUEUE_END, 73), (QUEUE_END, 80)], lw=2)
+        P.polyline(ax, [(30, 127), (QUEUE_END, 127), (QUEUE_END, 120)], lw=2)
         self._text(ax, f'n(t) =  {n}', 80, 60, 50, size=15)
 
         self._server(ax, state)
 
         P.arrow(ax, 5, 100, 25, 100, per_cm=per_cm)
-        P.arrow(ax, 170, 100, 190, 100, per_cm=per_cm)
+        P.arrow(ax, OUT_START, 100, OUT_END, 100, per_cm=per_cm)
         if state.next_to_enter > 0:
             self._job(ax, state.next_to_enter, 10, 100)
         if state.new_served > 0:
-            self._job(ax, state.new_served, 179, 100)
+            self._job(ax, state.new_served,
+                      OUT_START + EXIT_GAP
+                      + self._job_half_width(state.new_served), 100)
 
         self._progress(ax, state)
         self._queue(ax, state)
+
+    ############################################################################
+    def _queue_slots(self, last: int) -> tuple[int, float]:
+        ''' How many jobs the queue shows, and how wide each box is
+
+        R takes a slot away at each power of ten (10, 100, ...), which
+        respaces the whole queue as job 10 arrives although the boxes are no
+        wider. Here the boxes are all the width of the newest (widest) job's
+        number, at least QUEUE_JOB_HW, and the slots follow from that width,
+        so nothing moves until the numbers need more room (4 digits). The
+        most slots are those that fit between the jobs' gaps, and that keep
+        the leftmost job inside the queue's lines.
+
+        Parameters:
+            last: the number of the newest job in the system
+        Returns:
+            the number of slots (at most 8), and half the width of a box
+            (tuple)
+        '''
+        inch = self._inches_per_unit()
+        half_width = max(QUEUE_JOB_HW,
+                         (DIGIT_IN * len(str(last)) / 2 + JOB_PAD_IN) / inch)
+        slots = math.floor(100 / (2 * half_width + QUEUE_GAP))
+        room = self.queue_first_x - half_width - QUEUE_START - QUEUE_MARGIN
+        if room < 100:                       # the leftmost job's middle is
+            slots = min(slots, math.floor(100 / (100 - room)))    # 100 (n-1)/n
+        return max(3, min(8, slots)), half_width
 
     ############################################################################
     def _inches_per_unit(self) -> float:
@@ -161,6 +223,21 @@ class QueuePanel(Panel):
                    color=color, size=size * POINTS_PER_SIZE, va=va)
 
     ############################################################################
+    def _job_half_width(self, job: int, half_width: float | None = None
+                       ) -> float:
+        ''' Half the width of a job's box: R's (6), widened for a long number
+
+        Parameters:
+            job:        the job's number
+            half_width: the least half-width (default 6, as R's)
+        Returns:
+            half the box's width (float)
+        '''
+        inch = self._inches_per_unit()
+        needed = (DIGIT_IN * len(str(job)) / 2 + JOB_PAD_IN) / inch
+        return max(needed, 6 if half_width is None else half_width)
+
+    ############################################################################
     def _job(self,
              ax:   Axes,
              job:  int,
@@ -179,36 +256,33 @@ class QueuePanel(Panel):
             bg:  the box's color
             half_width: half the box's width (default as R's)
         '''
-        # R's box (6 wide, or 2 per digit) is widened for a long number
-        inch = self._inches_per_unit()
-        needed = (DIGIT_IN * len(str(job)) / 2 + JOB_PAD_IN) / inch
-        half_width = max(needed, 6 if half_width is None
-                         else half_width)
+        half_width = self._job_half_width(job, half_width)
         self._text(ax, str(job), mw, mh, half_width, JOB_HALF_HEIGHT,
                    size=15, color='white', bg=bg, va='center_baseline')
 
     ############################################################################
     def _server(self, ax: Axes, state: QueueState) -> None:
-        ''' The server: green and showing its service time while busy, red
-        and idle otherwise, with the job in service inside
+        ''' The server: green and showing the job in service with its
+        service time above and completion time below, or red and idle
 
         Parameters:
             ax:    the Axes
             state: the state to draw
         '''
         busy = bool(state.curr_system) and not math.isnan(state.service_time)
-        P.roundrect(ax, 150, 100, 15, 30, 5,
+        P.roundrect(ax, SERVER_X, 100, SERVER_RADX, SERVER_HALF_HEIGHT, 5,
                     color=BUSY_SERVER if busy else IDLE_SERVER)
-        if busy:
-            self._job(ax, state.curr_system[0], 150, 88)
-            if state.service_time <= 0:
-                label = rf'$s_{{{state.curr_system[0]}}}$ = ∞'
-            else:
-                label = (rf'$s_{{{state.curr_system[0]}}}$ = '
-                         f'{round(state.service_time, 3):g}')
-        else:
-            label = 'idle'
-        self._text(ax, label, 150, 115, 20, size=15)
+        if not busy:
+            self._text(ax, 'idle', SERVER_X, 115, 20, size=15)
+            return
+        job = state.curr_system[0]
+        self._job(ax, job, SERVER_X, 100)
+        service = state.service_time
+        self._text(ax, rf'$s_{{{job}}}$ = '
+                   + ('∞' if service <= 0 else f'{round(service, 3):g}'),
+                   SERVER_X, 100 + SERVER_LABEL_DY, 20, size=15)
+        self._text(ax, rf'$c_{{{job}}}$ = {pround(state.completion_time)}',
+                   SERVER_X, 100 - SERVER_LABEL_DY, 20, size=15)
 
     ############################################################################
     def _progress(self, ax: Axes, state: QueueState) -> None:
@@ -218,15 +292,17 @@ class QueuePanel(Panel):
             ax:    the Axes
             state: the state to draw
         '''
-        ax.add_patch(Rectangle((0, 10), 200, 20, facecolor=PROGRESS_BACK,
-                               edgecolor='black', linewidth=0.8, zorder=2))
-        ax.add_patch(Rectangle((0, 10), 200 * state.progress, 20,
+        ax.add_patch(Rectangle((0, BAR_BOTTOM), 200, 20,
+                               facecolor=PROGRESS_BACK, edgecolor='black',
+                               linewidth=0.8, zorder=2))
+        ax.add_patch(Rectangle((0, BAR_BOTTOM), 200 * state.progress, 20,
                                facecolor=PROGRESS_FILL, edgecolor='black',
                                linewidth=0.8, zorder=2))
         text = f'{round(state.progress * 100)}% Completed'
         if state.num_rejections > 0:
             text += f' ({state.num_rejections} Rejected)'
-        self._text(ax, text, 100, 20, 50, 10, size=15, color='white')
+        self._text(ax, text, 100, BAR_BOTTOM + 10, 50, 10, size=15,
+                   color='white')
 
     ############################################################################
     def _queue(self, ax: Axes, state: QueueState) -> None:
@@ -241,15 +317,11 @@ class QueuePanel(Panel):
         if len(system) <= 1:
             return
         last = system[-1]
-        slots = max(5, 8 - math.floor(math.log10(last)))   # most jobs drawn
-
-        spacing = 100 / slots
-        job_hw = spacing / 2 - QUEUE_GAP / 2     # the same gap, whatever the
-                                                 # number of digits
+        slots, job_hw = self._queue_slots(last)
 
         def x_of(k: int) -> float:
             ''' The x position of the kth job (2 is the first waiting)'''
-            return 134 - 100 * (k - 1) / slots
+            return self.queue_first_x - 100 * (k - 1) / slots
 
         for k in range(2, min(slots, len(system)) + 1):
             if k == slots - 1 and len(system) > slots:      # too many: "..."

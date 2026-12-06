@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from typing import Any
 
 from pysimed.utils._error_checks import validate
@@ -22,8 +22,9 @@ from pysimed.models._defaults import (SimState, resolve_interarrival,
                                       resolve_service)
 from pysimed.models._enums import (ARRIVAL, SERVER, TIME, STATUS,
                                    OPEN, CLOSED, IDLE, BUSY, CalendarEnum)
-from pysimed.models._helpers import check_animation
+from pysimed.models._helpers import DeferredBar, resolve_animation
 from pysimed.models._helpers import interactive as _interactive
+from pysimed.models._msq_frame import MsqFrame
 from pysimed.models._helpers import make_progress_bar as _make_bar
 
 MAX_SERVERS: int = 24          # R's limit: it has 25 streams, one for RAN
@@ -39,9 +40,15 @@ def _simulate(num_servers:    int,
               max_arrivals:   float,
               max_departures: float,
               max_in_system:  float,
-              bar:            Any = None
-            ) -> dict[str, Any]:
+              bar:            Any = None,
+              frames:         str = 'none'
+             ) -> Generator[MsqFrame, str | None, dict[str, Any]]:
     ''' Simulate a multiple-server queue (R's msq main method)
+
+    This is a generator only so that an animation can pace the loop: when
+    frames is 'all' it yields a snapshot (an MsqFrame) after each event, and
+    the animation may send 'quit' back to end the simulation there, as R's
+    "q" does. Otherwise it never yields, and _run just runs it to its end.
 
     Parameters:
         num_servers:    number of servers
@@ -58,8 +65,12 @@ def _simulate(num_servers:    int,
                         rejected
         bar:            a progress bar with update() and close(), counting
                         to 1000, or None
+        frames:         'none' to yield nothing, 'last' to yield only the
+                        end-of-simulation snapshot, 'all' to yield one after
+                        every event as well
     Returns:
-        the statistics and every recorded series; the keys match R's (dict)
+        (the generator's return value) the statistics and every recorded
+        series; the keys match R's (dict)
     '''
     from pysimed.stats import meanTPS
 
@@ -114,6 +125,50 @@ def _simulate(num_servers:    int,
     num_departures = 0            # used to count processed jobs
     num_rejects = 0               # used to count dropout count
     shown = 0                    # progress shown so far, out of 1000
+
+    # for the animation: the jobs the latest event rejected or finished,
+    # and a snapshot of the system as of the latest event
+    just_dropped = 0                  # the job the latest event rejected
+    just_served = 0                   # the job the latest event finished
+    last_shown = 0.0                  # the time of the latest snapshot
+
+    def take_snapshot(final: bool = False) -> MsqFrame:
+        ''' Describe the system as it is now (a la R's plotCurrMSQ arguments)
+
+        Parameters:
+            final: True for the end-of-simulation snapshot
+        Returns:
+            the snapshot (MsqFrame)
+        '''
+        nonlocal last_shown
+        # a run ended by max_time stops before the next event is processed
+        unprocessed = final and t_current != last_shown
+        last_shown = t_current
+        return MsqFrame(
+            time           = t_current,
+            curr_system    = tuple(curr_in_system),
+            new_dropped    = 0 if unprocessed else just_dropped,
+            new_served     = 0 if unprocessed else just_served,
+            next_to_enter  = num_arrivals + 1,
+            progress       = min(1.0, max(num_departures / max_departures,
+                                          num_arrivals / max_arrivals,
+                                          t_current / max_time)),
+            num_rejections = num_rejects,
+            num_servers    = num_servers,
+            server_busy    = tuple(c[STATUS] == BUSY
+                                   for c in calendar[SERVER]),
+            server_job     = tuple(server_job),
+            server_time    = tuple(c[TIME] for c in calendar[SERVER]),
+            num_arrivals   = num_arrivals,
+            num_started    = num_started,
+            num_departures = num_departures,
+            n_times        = len(times),
+            times          = times,
+            nums_in_system = nums_in_sys,
+            nums_in_queue  = nums_in_que,
+            nums_in_server = nums_in_svr,
+            per_job        = per_job_info,
+            end_of_sim     = final)
 
     ############################################################################
     # Setter functions
@@ -376,6 +431,7 @@ def _simulate(num_servers:    int,
             for s in range(num_servers):
                 set_svr_state(t_current, nums_per_server[s][-1], s)
             break
+        just_dropped = just_served = 0
 
         if event_type == ARRIVAL:             # process an arrival
             # if queue is infinite OR finite with room, process arrival
@@ -429,6 +485,7 @@ def _simulate(num_servers:    int,
                 num_arrivals += 1
 
                 num_rejects += 1
+                just_dropped = num_arrivals
 
                 # see comment above RE having moved this...
                 sim_state = SimState(t_current, num_in_system,
@@ -459,6 +516,7 @@ def _simulate(num_servers:    int,
             assert curr_in_service[idx]                # sanity check
             del curr_in_service[idx]
             server_job[s] = 0
+            just_served = new_served
 
             # update time intervals and numbers in system to current state
             set_sys_state(t_current, num_in_system)
@@ -494,9 +552,18 @@ def _simulate(num_servers:    int,
                 calendar[SERVER][s][STATUS] = IDLE
                 set_svr_state(t_current, 0, s)
 
+        # animation: hand the driver a snapshot; it may ask us to stop here
+        if frames == 'all':
+            if (yield take_snapshot()) == 'quit':
+                break
+
         # update console progress bar
         if bar is not None:
             update_progress_bar(t_current, num_arrivals, num_departures)
+
+    # animation: the end-of-simulation picture
+    if frames != 'none':
+        yield take_snapshot(final=True)
 
     # ensure bar runs through end (e.g., if maxTime too big for maxArrivals)
     if bar is not None:
@@ -584,6 +651,24 @@ def _simulate(num_servers:    int,
 
 
 ################################################################################
+def _run(simulation: Generator[MsqFrame, str | None, dict[str, Any]]
+        ) -> dict[str, Any]:
+    ''' (private) run a simulation (which yields nothing when not animating)
+    to its end
+
+    Parameters:
+        simulation: the generator returned by _simulate
+    Returns:
+        the simulation statistics (dict)
+    '''
+    try:
+        while True:
+            next(simulation)
+    except StopIteration as done:
+        return done.value                     # type: ignore[no-any-return]
+
+
+################################################################################
 def _print_summary(out: dict[str, Any]) -> None:
     ''' Print the run's summary statistics
 
@@ -644,7 +729,7 @@ def msq(maxArrivals:           float = math.inf,
         showSkylineQueue:      bool | None = None,
         showSkylineServer:     bool | None = None,
         showTitle:             bool = True,
-        showProgress:          bool = True,
+        showProgress:          bool | None = None,
         plotQueueFcn:          Callable[..., Any] | None = None,
         plotSkylineFcn:        Callable[..., Any] | None = None,
         jobImage:              str | Sequence[str] | None = None,
@@ -709,21 +794,29 @@ def msq(maxArrivals:           float = math.inf,
         saveNumInSystem:       save numInSystemT and numInSystemN
         saveServerStatus:      save serverStatusT and serverStatusN
         showOutput:            print the summary statistics
-        animate:               show an animation (not yet available)
+        animate:               show an animation of the simulation
         showQueue:             show the queue (animation)
         showSkyline:           skyline plots to show: 1 system, 2 queue,
-                               4 server, summed (animation)
+                               4 servers, summed (animation)
         showSkylineSystem:     show the number in system (animation)
         showSkylineQueue:      show the number in queue (animation)
-        showSkylineServer:     show the server status (animation)
+        showSkylineServer:     show the number of busy servers (animation)
         showTitle:             show a title (animation)
-        showProgress:          show a progress bar when run at a terminal
-        plotQueueFcn:          function drawing the queue (animation)
-        plotSkylineFcn:        function drawing the skyline (animation)
-        jobImage:              image file(s) or URL(s) for jobs (animation)
+        showProgress:          show a progress bar when run at a terminal;
+                               if None (default), it is shown when not
+                               animating, and not shown when animating
+        plotQueueFcn:          function drawing the queue (not yet
+                               available: a warning is given and it is
+                               ignored)
+        plotSkylineFcn:        function drawing the skyline (likewise)
+        jobImage:              image file(s) or URL(s) for jobs (not yet
+                               available: a warning is given and it is
+                               ignored)
         plotDelay:             seconds between animation steps, 0 to show only
-                               the end, or -1 to step by key (animation)
-        axes:                  Axes to draw the animation on (animation)
+                               the end, or -1 (default) to step by key
+        axes:                  Axes to draw the animation on (not yet
+                               available: a warning is given and it is
+                               ignored)
     Returns:
         a dict with numArrivals, numDepartures, numRejections,
         simulationEndTime, avgWait, avgSojourn, avgNumInSystem,
@@ -808,9 +901,10 @@ def msq(maxArrivals:           float = math.inf,
                       saveServerStatus=saveServerStatus)
     flags = dict(saveAllStats=saveAllStats, **save_flags,
                  showOutput=showOutput, showTitle=showTitle,
-                 showProgress=showProgress, animate=animate)
+                 animate=animate)
     for name, value in flags.items():
         validate(value, name, type_=bool)
+    validate(showProgress, 'showProgress', type_=bool, allow_none=True)
     for name, value in dict(showQueue=showQueue,
                             showSkylineSystem=showSkylineSystem,
                             showSkylineQueue=showSkylineQueue,
@@ -831,24 +925,60 @@ def msq(maxArrivals:           float = math.inf,
         save_flags = dict.fromkeys(save_flags, True)
 
     # ----- decide what would be animated (as R does) -------------------------
-    check_animation('msq', animate, showQueue, showSkyline, showSkylineSystem,
-                    showSkylineQueue, showSkylineServer, plotDelay)
+    anim = resolve_animation(animate, showQueue, showSkyline,
+                             showSkylineSystem, showSkylineQueue,
+                             showSkylineServer, plotDelay, showTitle,
+                             jobImage)
+    for name, given in (('plotQueueFcn', plotQueueFcn),
+                        ('plotSkylineFcn', plotSkylineFcn), ('axes', axes)):
+        if given is not None:
+            warnings.warn(f"'{name}' is not yet available in pysimed; "
+                          'ignoring it', stacklevel=2)
 
     # ----- the processes -----------------------------------------------------
-    interarrival, _ = resolve_interarrival(interarrivalFcn, interarrivalType)
-    services = [fcn for fcn, _ in
-                resolve_service(serviceFcn, serviceType, num_servers)]
+    interarrival, ia_notation = resolve_interarrival(interarrivalFcn,
+                                                     interarrivalType)
+    resolved = resolve_service(serviceFcn, serviceType, num_servers)
+    services = [fcn for fcn, _ in resolved]
+    svc_notation = resolved[0][1]       # as R, the first server's
 
     # ----- run ---------------------------------------------------------------
     if seed is not CURRENT_STATE:
         from pysimed.generators import set_seed
         set_seed(seed)
-    bar = None
-    if showProgress and _interactive():
-        bar = _make_bar(max_time, max_arrivals, max_departures)
-    everything = _simulate(num_servers, server_selection, interarrival,
-                           services, max_time, max_arrivals, max_departures,
-                           max_in_system, bar)
+    if showProgress is None:         # a bar is a distraction in an animation
+        showProgress = not anim.animate
+    show_bar = showProgress and _interactive()
+
+    def make_bar() -> Any:
+        ''' A progress bar for this run'''
+        return _make_bar(max_time, max_arrivals, max_departures)
+
+    if anim.animate:
+        from pysimed.models._msq_animation import animate_msq
+        from pysimed.models._ssq_animation import queue_title
+        last_only = anim.plot_delay == 0      # then R shows the bar as usual
+        bar = make_bar() if show_bar and last_only else None
+        deferred = DeferredBar(make_bar) if show_bar and not last_only \
+            else None
+        simulation = _simulate(num_servers, server_selection, interarrival,
+                               services, max_time, max_arrivals,
+                               max_departures, max_in_system,
+                               bar if last_only else deferred,
+                               frames='last' if last_only else 'all')
+        everything = animate_msq(
+            simulation, num_servers=num_servers, show_queue=anim.show_queue,
+            show_skyline=anim.show_skyline, max_events=max_per_skyline,
+            title=queue_title(ia_notation, svc_notation, max_in_system,
+                              max_arrivals, num_servers) if showTitle
+            else None,
+            skyline_title='Number in System and In Queue' if showTitle
+            else None, plot_delay=anim.plot_delay, bar=deferred)
+    else:
+        everything = _run(_simulate(
+            num_servers, server_selection, interarrival, services, max_time,
+            max_arrivals, max_departures, max_in_system,
+            make_bar() if show_bar else None))
 
     # ----- report ------------------------------------------------------------
     if showOutput:

@@ -615,3 +615,140 @@ def test_closing_the_window_ends_the_simulation_there(
     got = ssq(maxArrivals=40, seed=99, showQueue=True, showOutput=False)
     assert got['numArrivals'] + got['numDepartures'] == 3
     plt.close('all')
+
+
+################################################################################
+def test_the_server_shows_service_and_completion_times() -> None:
+    ''' As in ssqvis: s_i above the job in service, c_i below it'''
+    case = dict(name='x', args={'maxArrivals': 5}, ia=[1.0], sv=[2.5])
+    frames, _ = collect(simulate(case))
+    busy = next(f for f in frames if f.curr_system and f.time == 2.0)
+    assert busy.completion_time == pytest.approx(3.5)      # started at 1
+    scene = draw(busy)
+    shown = texts(scene)
+    job = busy.curr_system[0]
+    assert rf'$s_{{{job}}}$ = 2.5' in shown
+    assert rf'$c_{{{job}}}$ = 3.500' in shown
+    scene.close()
+    idle = next(f for f in frames if not f.curr_system)
+    assert math.isnan(idle.completion_time)
+    scene = draw(idle)
+    assert 'idle' in texts(scene)
+    assert not any(t.startswith('$c_') for t in texts(scene))
+    scene.close()
+
+
+################################################################################
+@pytest.mark.parametrize('before, after', [(9, 10), (99, 100)])
+def test_the_queue_spacing_does_not_change_when_a_power_of_ten_arrives(
+        before: int, after: int) -> None:
+    ''' R takes a slot away at each power of ten, respacing the queue (and
+    here resizing the boxes) though the numbers need no more room'''
+    from dataclasses import replace
+    case = dict(name='x', args={'maxArrivals': 30}, ia=[0.1], sv=[5.0])
+    frames, _ = collect(simulate(case))
+    base = max(frames, key=lambda f: len(f.curr_system))
+
+    def drawn(last: int) -> list[tuple[float, float]]:
+        ''' (x, width) of the boxes of two waiting jobs'''
+        frame = replace(base, curr_system=(1, 2, 3, last - 1, last))
+        scene = draw(frame)
+        ax = scene.axes[0]
+        out = []
+        for job in (2, 3):
+            t = next(t for t in ax.texts if t.get_text() == str(job))
+            box = t.get_bbox_patch()
+            out.append((t.get_position()[0], box.get_width()
+                        if box is not None else 0.0))
+        scene.close()
+        return out
+
+    assert drawn(before) == pytest.approx(drawn(after))
+
+
+################################################################################
+@pytest.mark.parametrize('job', [2, 96, 9944, 99999])
+def test_the_finished_job_clears_the_server_and_the_arrow_tip(job: int) -> None:
+    ''' The box sits just right of the server, and the departure arrow's head
+    shows beyond it, whatever the digits of the number'''
+    from pysimed.viz.panels.queue import (EXIT_GAP, OUT_END, OUT_START,
+                                          SERVER_RADX, SERVER_X)
+    panel = QueuePanel(plot_rect(0, 2))
+    half = panel._job_half_width(job)
+    assert OUT_START == SERVER_X + SERVER_RADX + 5          # the server's edge
+    left = OUT_START + EXIT_GAP
+    assert left - OUT_START >= 2                            # not touching it
+    assert left + 2 * half < OUT_END - 2                    # head not covered
+
+
+################################################################################
+def test_the_skyline_leaves_off_a_last_tick_beyond_the_data() -> None:
+    ''' As in ssqvis: pretty() for 0 to 3.3 ends at 3.5, which is not drawn,
+    and the axis runs most of the way toward it; the label t follows the axis
+    '''
+    case = dict(name='x', args={'maxTime': 3.3}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    scene = Scene([SkylinePanel(plot_rect(0, 1), show=(True, True, True),
+                                max_events=15, axis_label='t')],
+                  canvas=(550, 600), figsize=(5.5, 6.0))
+    scene.render(frames[-1])
+    ax = scene.axes[0]
+    labels = [t.get_text() for t in ax.get_xticklabels()]
+    assert labels[-1] == '3' and '3.5' not in labels
+    assert any(t.get_text() == 't' for t in ax.texts)
+    scene.close()
+
+
+################################################################################
+def test_the_skyline_axis_is_the_same_length_in_every_frame() -> None:
+    ''' The axis ends where the curves do, whatever ticks fall in range'''
+    case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    scene = Scene([SkylinePanel(plot_rect(0, 1), show=(True, True, True),
+                                max_events=15, axis_label='t')],
+                  canvas=(550, 600), figsize=(5.5, 6.0))
+    spans = set()
+    for frame in frames[20::7] + frames[-1:]:
+        scene.render(frame)
+        ax = scene.axes[0]
+        lo, hi = ax.get_xlim()
+        a, b = ax.spines['bottom'].get_bounds()
+        spans.add((round((a - lo) / (hi - lo), 9), round((b - lo) / (hi - lo), 9)))
+    # it ends where the data does: 4% of the range short of the plot's edge
+    assert len(spans) == 1
+    assert next(iter(spans))[1] == pytest.approx(1.04 / 1.08, abs=1e-6)
+    scene.close()
+
+
+################################################################################
+def test_the_room_above_the_clock_equals_the_room_below_the_count() -> None:
+    ''' From the top border to the clock's text is as far as from the "n(t)"
+    text down to the progress bar, which itself sits at the bottom border'''
+    from matplotlib.patches import Rectangle
+    case = dict(name='x', args={'maxArrivals': 30}, ia=[0.4, 0.7, 0.3],
+                sv=[1.2345, 2.0, 0.7])
+    frames, _ = collect(simulate(case))
+    scene = Scene([QueuePanel(plot_rect(0, 2))], canvas=(550, 600),
+                  figsize=(5.5, 6.0))
+    scene.render([f for f in frames if len(f.curr_system) >= 3][4])
+    ax = scene.axes[0]
+    scene.fig.canvas.draw()
+    inv, render = ax.transData.inverted(), scene.fig.canvas.get_renderer()
+
+    def span(prefix: str) -> tuple[float, float]:
+        t = next(t for t in ax.texts if t.get_text().startswith(prefix))
+        bb = t.get_window_extent(render)
+        return (inv.transform((bb.x0, bb.y0))[1],
+                inv.transform((bb.x1, bb.y1))[1])
+
+    bar = max(p.get_y() + p.get_height() for p in ax.patches
+              if isinstance(p, Rectangle) and p.get_height() == 20
+              and p.get_width() >= 100)
+    above = 200 - span('System Clock')[1]
+    below = span('n(t)')[0] - bar
+    assert above == pytest.approx(below, abs=0.6)
+    assert min(p.get_y() for p in ax.patches if isinstance(p, Rectangle)
+               and p.get_height() == 20) < 1       # the bar at the border
+    scene.close()

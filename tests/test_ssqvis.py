@@ -444,3 +444,32 @@ class _Bar:
 
     def close(self) -> None:
         ''' Finish'''
+
+
+################################################################################
+def test_the_queue_spacing_does_not_change_when_job_10_arrives() -> None:
+    ''' R takes a slot away at every power of ten, shifting the whole queue,
+    though the boxes are no wider; here the slots follow the box width'''
+    from dataclasses import replace
+    from pysimed.viz.panels.ssqvis import SsqvisPanel
+    from pysimed.viz.scene import Scene
+    _, frames = simulate(maxArrivals=60, interarrivalType='G',
+                         serviceType='M', seed=3)
+    base = max(frames, key=lambda f: len(f.queue.ids_in_system))
+
+    def positions(ids: tuple[int, ...]) -> list[float]:
+        ''' x of the waiting jobs' numbers (all but the one in service)'''
+        frame = replace(base, queue=replace(base.queue, ids_in_system=ids))
+        scene = Scene([SsqvisPanel(anim.canvas_rect((0, 200, 0, 200)),
+                                   title=None, font_scale=1.3)],
+                      canvas=anim.CANVAS, figsize=anim.FIGSIZE,
+                      fig=plt.figure(figsize=anim.FIGSIZE))
+        scene.render(frame)
+        got = {t.get_text(): t.get_position()[0]
+               for t in scene.axes[0].texts}
+        return [got[str(j)] for j in ids[1:3]]
+
+    assert positions((1, 2, 3, 8, 9)) == pytest.approx(
+        positions((1, 2, 3, 8, 10)))
+    assert positions((1, 2, 3, 98, 99)) == pytest.approx(
+        positions((1, 2, 3, 98, 100)))

@@ -1,6 +1,7 @@
 ''' SsqFrame: what the animation needs to know after each event of ssq'''
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -25,6 +26,7 @@ class SsqFrame:
         progress:       how far along the run is, in [0, 1]
         num_rejections: arrivals rejected so far
         service_time:   the service time of the job in service
+        completion_time: when that job completes service (nan if idle)
         num_arrivals:   arrivals so far
         num_started:    jobs that have begun service so far
         num_departures: jobs that have finished so far
@@ -51,3 +53,4 @@ class SsqFrame:
     nums_in_system: Sequence[int]
     per_job:        dict[str, list[Any]]
     end_of_sim:     bool = False
+    completion_time: float = math.nan

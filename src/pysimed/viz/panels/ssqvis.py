@@ -17,6 +17,7 @@ from matplotlib.patches import Rectangle
 
 from pysimed.utils._rcompat import r_pretty
 from pysimed.viz import primitives as P
+from pysimed.viz.panels._axes_util import trim_ticks
 from pysimed.viz.panels.base import Panel
 
 # R's regions of the window: (xmin, xmax, ymin, ymax) on the 200 x 200 canvas
@@ -500,9 +501,7 @@ class SsqvisPanel(Panel):
         Returns:
             the ticks to draw and the data x where the axis line ends (tuple)
         '''
-        if len(ticks) > 2 and ticks[-1] > hi:
-            return ticks[:-1], ticks[-2] + 0.8 * (ticks[-1] - ticks[-2])
-        return ticks, ticks[-1]
+        return trim_ticks(ticks, hi)
 
     ############################################################################
     def _axis_bottom(self,
@@ -669,6 +668,18 @@ class SsqvisPanel(Panel):
                 fontsize=0.825 * 12 * self.font_scale * 0.7)
 
     # -- the queue -----------------------------------------------------------
+    @staticmethod
+    def _job_half_width(job: int) -> float:
+        ''' Half the width of a job's box (R's 6, or 2 per digit, as measured
+        for our window): the same for every job until the number has 4 digits
+
+        Parameters:
+            job: the job's number
+        Returns:
+            the half-width in region units (float)
+        '''
+        return max(6.4, 2 * len(str(job)))
+
     def _job(self,
              ax:   Axes,
              reg:  Region,
@@ -685,7 +696,7 @@ class SsqvisPanel(Panel):
             mw:  x of the middle of the box
             mh:  y of the middle of the box
         '''
-        self._box(ax, reg, str(job), mw, mh, max(6.4, 2 * len(str(job))), 18,
+        self._box(ax, reg, str(job), mw, mh, self._job_half_width(job), 18,
                   color='white', bg=JOB_COLOR, size=10 * BIG * 1.15,
                   va='center_baseline')
 
@@ -771,7 +782,12 @@ class SsqvisPanel(Panel):
         # the jobs waiting
         if len(ids) > 1:
             last = ids[-1]
-            slots = max(3, 7 - math.floor(math.log10(last)))
+            # R takes one slot away at each power of ten (10, 100, ...), and
+            # so changes the spacing of the whole queue as 10 arrives, though
+            # the boxes have not changed. The number of slots here follows the
+            # width of the newest job's (the widest) box: 7 for the usual
+            # box, fewer once the box widens
+            slots = max(3, round(100 / (2 * self._job_half_width(last) + 1.5)))
 
             def es(n: int) -> float:
                 return 138 - 100 * (n - 1) / slots

@@ -340,22 +340,14 @@ def test_bad_arguments_are_rejected(kwargs: dict[str, Any],
         msq(showOutput=False, **kwargs)
 
 
-################################################################################
-def test_animation_arguments_warn_and_the_run_goes_on() -> None:
-    ''' Animation is not built yet: warn, then simulate as usual'''
-    with pytest.warns(UserWarning) as seen:
-        out = msq(maxArrivals=10, seed=1, animate=True, showOutput=False)
-    messages = [str(w.message) for w in seen]
-    assert any('defaulting to showQueue' in m for m in messages)
-    assert any('not yet available' in m for m in messages)
-    assert out['numArrivals'] == 10
-    with pytest.warns(UserWarning, match='not yet available'):
-        msq(maxArrivals=10, seed=1, showSkyline=3, showOutput=False)
-    with pytest.warns(UserWarning, match='not yet available'):
-        msq(maxArrivals=10, seed=1, plotDelay=0, showQueue=True,
-            showOutput=False)
+############################################################################################################################################################
+def test_animation_arguments_are_checked_as_in_r() -> None:
+    ''' A bad plotDelay is refused; with no show argument R warns and shows
+    everything (the animation itself is tested in test_msq_animation.py)'''
     with pytest.raises(ValueError, match='plotDelay'):
         msq(maxArrivals=10, animate=True, showQueue=True, plotDelay=-3)
+    with pytest.raises(ValueError, match='showSkyline'):
+        msq(maxArrivals=10, showSkyline=8)
 
 
 ################################################################################

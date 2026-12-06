@@ -185,6 +185,10 @@ Where the Python port differs from the R code, and why.
   `None`: on without animation, off with it; `ssqvis` has the parameter, which R
   lacks, defaulting to `False`), so the bar does not appear in the terminal
   while stepping through a window.
+- The number of slots in the queue follows the width of the newest job's box
+  (7 until a number has 4 digits, then fewer). R takes one slot away at each
+  power of ten (at job 10, 100, ...), which respaces the whole queue as job 10
+  arrives although the boxes have not changed.
 - The inversion plot and the timeline use one horizontal width for the
   interarrival and the service time (the widest of the two processes' 0.01 to
   0.99 quantile ranges), so the scale does not change from one to the other;
@@ -221,9 +225,9 @@ Where the Python port differs from the R code, and why.
   values); omitted for now.
 - The histogram of variates under the cdf axis is drawn in axes-fraction
   units rather than R's `strheight`-based stacking.
-- `msq`: the animation (`animate`, `showQueue`, `showSkyline*`, `plotDelay`,
-  `jobImage`, `plotQueueFcn`, `plotSkylineFcn`, `axes`) is accepted and checked
-  as in R, but only warns that it is not yet available; the simulation runs.
+- `msq`: `plotQueueFcn`, `plotSkylineFcn` and `axes` (and `jobImage`, as in
+  `ssq`) are accepted and checked, but warn that they are not yet available
+  and are ignored.
 
 ## Argument checks
 - Every argument is checked by one function, `validate` (a port
@@ -262,11 +266,26 @@ Where the Python port differs from the R code, and why.
   inches, shown 1.1 times larger, with a strip below it for the status line
   and key legend. The width gives long job numbers room, and the height keeps
   R's proportions (`WIDTH`, `HEIGHT` and `ZOOM` in `_ssq_animation.py`).
+- The server shows the completion time as well as the service time (`s_i`
+  above the job in service and `c_i` below it, as in `ssqvis`), and is taller
+  (half-height 40, R's is 30) and wider (its left end stays beside the queue,
+  its right end moves from 170 to 171, and the departure path moves with it, ending at 193.2 so the gap from its tip to the border equals the gap from the border to the entering job). The queue and the server stand 9 units left of R's, which leaves room for the job that has just left to sit beside the server with the arrowhead showing beyond it, even for a 4-digit number
+  so that a long completion time such as `c_9945 = 10000.234` stays inside.
+  R shows only `s_i`.
+- The progress bar sits at the bottom of the panel (its bottom just inside the
+  border), where R's is 10 units up, and the clock is lowered (to 159.43, R's
+  is 165) so that the room above it equals the room between the "n(t)" text
+  and the bar. (`msq` too: R's clock is at 160 there, and R's bar touches the
+  lowest of four servers.)
 - Job boxes are taller than R's (half-height 11, R's is 8.25), and a box is
   widened for a long number (R's lets a number of five or more digits touch its
   sides); the font is never shrunk, as in R.
-- Jobs waiting in the queue are drawn with an even gap between them (R's touch
-  for single digits, and are further apart for two digits).
+- Jobs waiting in the queue are drawn with a gap between them (R's touch for
+  single digits). All the boxes are as wide as the newest job's number needs
+  (at least 5.4 either side), and the number of slots follows from that width
+  (8 for numbers up to 3 digits, then fewer). R takes a slot away at each
+  power of ten (at job 10, 100, ...), which respaces the whole queue as job 10
+  arrives although the boxes need be no wider. (`msq` does the same.)
 - The corners of the queue outline are drawn as one mitered line, so they are
   filled (R's separate segments leave a notch).
 - The skyline uses R's plot region (the data's range plus 4% each side) and
@@ -281,6 +300,10 @@ Where the Python port differs from the R code, and why.
   terminal. As in R, `jump N` goes to the arrival of job N, `e` runs to the end
   (with a progress bar), and `q` stops the simulation where it is, the
   statistics being those of the run so far. Closing the window is a `q`.
+- The skyline's horizontal axis leaves off a last tick (and number) beyond the
+  data, and is labeled `t` just beyond its right end, as in `ssqvis`; the axis
+  always ends where the curves stop drawing, so its length does not change
+  from frame to frame. (`msq` too.)
 - The skyline legend always lists "Avg". R's legend leaves it out when the
   system skyline is off (a logical index recycled by `[show]`), although the
   dashed averages are drawn.
@@ -291,3 +314,22 @@ Where the Python port differs from the R code, and why.
 - Not provided: `plotQueueFcn`, `plotSkylineFcn` and `respectLayout` (use
   matplotlib directly for other drawings), and `jobImage`, which warns and is
   ignored.
+
+## The animation of `msq`
+- It follows `defaultPlotMSQ` (stacked servers with their nested outlines, the
+  job and completion time `c_i = t` in each, the smaller progress bar for more
+  than six servers) and shares the window, the recorder, the stepping
+  commands, the skyline and the changes listed for `ssq`. The skyline's
+  "Server" line is the number of busy servers.
+- A long queue shows its first waiting jobs, "...", and the newest job. R
+  decides a queue is too long by comparing the length of the whole system with
+  the number of slots, but counts the slots from the first *waiting* job, so
+  with several servers it draws the dots (and loses a job) while the queue
+  still fits, and can leave out the newest job; the port compares the number
+  of jobs waiting.
+- The departure arrow starts at the right side of the servers' outlines, not
+  inside them as R's does (so that it crossed the outline), and the queue
+  shows at most 7 jobs (R's 8 hang out of the queue's lines on the left once
+  the job numbers have 3 digits).
+- Not provided: `plotQueueFcn`, `plotSkylineFcn`, `axes` and `jobImage`; each
+  warns and is ignored.

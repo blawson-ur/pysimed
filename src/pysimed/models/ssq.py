@@ -144,6 +144,8 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
                                           t_current / max_time)),
             num_rejections = num_rejections,
             service_time   = service_time,
+            completion_time = calendar[SERVER][TIME]
+                if calendar[SERVER][STATUS] == BUSY else math.nan,
             num_arrivals   = num_arrivals,
             num_started    = len(per_job_info["start_times"]),
             num_departures = num_departures,

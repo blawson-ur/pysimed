@@ -13,6 +13,22 @@ PAD: float = 0.04      # R extends the plot region 4% beyond the data limits
 
 
 ################################################################################
+def trim_ticks(ticks: list[float], hi: float) -> tuple[list[float], float]:
+    ''' Leave off a last tick beyond the plotted range, but let the axis run
+    most of the way out to it
+
+    Parameters:
+        ticks: the ticks, in data units
+        hi:    the largest data value plotted
+    Returns:
+        the ticks to draw and the data value where the axis line ends (tuple)
+    '''
+    if len(ticks) > 2 and ticks[-1] > hi:
+        return ticks[:-1], ticks[-2] + 0.8 * (ticks[-1] - ticks[-2])
+    return ticks, ticks[-1]
+
+
+################################################################################
 def decorate(ax:     Axes,
              state:  Any,
              ylabel: str,

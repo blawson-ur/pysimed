@@ -14,6 +14,7 @@ from itertools import accumulate
 from typing import Any
 
 from pysimed.models._helpers import DeferredBar
+from pysimed.models._msq_frame import MsqFrame
 from pysimed.models._ssq_frame import SsqFrame
 
 # R draws ssq in a window 5.5 inches wide and 6 high (a canvas in hundredths of
@@ -36,7 +37,9 @@ INSET:  float = 4 / 108
 ALERT:  str = '<!>'
 BULLET: str = '•'
 
-Simulation = Generator[SsqFrame, 'str | None', 'dict[str, Any]']
+# the recorder serves both queues: their snapshots share what it reads
+Frame = SsqFrame | MsqFrame
+Simulation = Generator[Frame, 'str | None', 'dict[str, Any]']
 
 
 ################################################################################
@@ -62,7 +65,8 @@ def plot_rect(row: int, rows: int) -> tuple[float, float, float, float]:
 def queue_title(arrival_notation: str,
                 service_notation: str,
                 max_in_system:    float,
-                max_arrivals:     float
+                max_arrivals:     float,
+                num_servers:      int = 1
                ) -> str:
     ''' The title over the queue, e.g., "M / M / 1  (K = 4, N = 25)"
 
@@ -74,13 +78,14 @@ def queue_title(arrival_notation: str,
         service_notation: "M", "G" or "D" for the service times
         max_in_system:    the capacity (infinite for no limit)
         max_arrivals:     the number of arrivals (infinite for no limit)
+        num_servers:      the number of servers
     Returns:
         the title (str)
     '''
     limits = ([f'K = {max_in_system}'] if max_in_system < math.inf else []) \
         + ([f'N = {max_arrivals}'] if max_arrivals < math.inf else [])
     extra = f'  ({", ".join(limits)})' if limits else ''
-    return f'{arrival_notation} / {service_notation} / 1{extra}'
+    return f'{arrival_notation} / {service_notation} / {num_servers}{extra}'
 
 
 ################################################################################
@@ -113,7 +118,7 @@ class SsqRecorder:
                 ) -> None:
         self.simulation: Simulation = simulation
         self.bar:        DeferredBar | None = bar
-        self.frames:     list[SsqFrame] = []
+        self.frames:     list[Frame] = []
         self.results:    dict[str, Any] | None = None
         self.player:     Any = None          # set once the Player exists
 
@@ -143,14 +148,14 @@ class SsqRecorder:
                 self.player.num_steps = len(self.frames)
 
     ############################################################################
-    def frame(self, step: int) -> SsqFrame:
+    def frame(self, step: int) -> Frame:
         ''' The snapshot for a step (1-based), running the simulation as far
         as needed
 
         Parameters:
             step: the step the Player is showing
         Returns:
-            the snapshot (SsqFrame)
+            the snapshot (SsqFrame or MsqFrame)
         '''
         while len(self.frames) < step and not self.finished:
             self._advance()
@@ -290,7 +295,7 @@ def animate_ssq(simulation:    Simulation,
     if any(show_skyline):
         panels.append(SkylinePanel(plot_rect(len(panels), rows),
                                    show=show_skyline, max_events=max_events,
-                                   title=skyline_title))
+                                   title=skyline_title, axis_label='t'))
     import matplotlib.pyplot as plt
     fig = plt.figure(figsize=(FIGSIZE[0] * ZOOM, FIGSIZE[1] * ZOOM))
     scene = Scene(panels, canvas=CANVAS, figsize=FIGSIZE, fig=fig)
