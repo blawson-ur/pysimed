@@ -2,20 +2,29 @@
 from typing import Any
 
 from pysimed.utils._sentinels import CURRENT_STATE
-from pysimed.models import msq, ssq
+from pysimed.models import msq, ssq, ssqvis
 from pysimed.rng.lehmer import lehmer
 from pysimed.stats import meanTPS, quantileTPS, sdTPS
-from pysimed.variates import InversionResult, ibinom, inorm
+from pysimed.utils.oBatch import oBatch
+from pysimed.variates import (InversionResult, ibeta, ibinom, icauchy, ichisq,
+                              iexp, ifd, igamma, igeom, ilnorm, ilogis,
+                              inbinom, inorm, ipois, it, iunif, iweibull)
 
 # loaded on first use: importing them seeds the random number streams and
 # loads scipy, which a plain `import pysimed` should not pay for
-_GENERATORS: tuple[str, ...] = ('set_seed', 'vbinom', 'vexp', 'vunif')
+_GENERATORS: tuple[str, ...] = (
+    'set_seed', 'vbeta', 'vbinom', 'vcauchy', 'vchisq', 'vexp', 'vfd', 'vgamma',
+    'vgeom', 'vlnorm', 'vlogis', 'vnbinom', 'vnorm', 'vpois', 'vt', 'vunif',
+    'vweibull')
 
 # a class users receive is defined in a private module, marked @public (see
 # pysimed/utils/_api.py), imported here, and listed in __all__ so that it is
 # pysimed.Name everywhere
-__all__ = ['CURRENT_STATE', 'InversionResult', 'ibinom', 'inorm', 'lehmer',
-           'meanTPS', 'msq', 'quantileTPS', 'sdTPS', 'ssq', *_GENERATORS]
+__all__ = ['CURRENT_STATE', 'InversionResult', 'ibeta', 'ibinom', 'icauchy',
+           'ichisq', 'iexp', 'ifd', 'igamma', 'igeom', 'ilnorm', 'ilogis',
+           'inbinom', 'inorm', 'ipois', 'it', 'iunif', 'iweibull', 'lehmer',
+           'meanTPS', 'msq', 'oBatch', 'quantileTPS', 'sdTPS', 'ssq', 'ssqvis',
+           *_GENERATORS]
 __version__ = '0.1.0'
 
 

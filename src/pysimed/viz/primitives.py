@@ -41,7 +41,9 @@ def text_box(ax:    Axes,
              color: str = 'black',
              size:  float = 11.0,
              limit: float | None = 200,
-             va:    str = 'center'
+             va:    str = 'center',
+             weight: str = 'normal',
+             style: str = 'normal'
             ) -> None:
     ''' Draw centered text in a box; a box with a background is outlined
 
@@ -59,6 +61,8 @@ def text_box(ax:    Axes,
                (None for no shifting)
         va:    vertical alignment of the text ('center_baseline' looks
                centered for digits, which have no descenders)
+        weight: font weight ('normal' or 'bold')
+        style:  font style ('normal' or 'italic')
     '''
     if limit is not None:
         mw = max(min(mw, limit - hw), hw)
@@ -68,7 +72,7 @@ def text_box(ax:    Axes,
                                facecolor=bg, edgecolor='black',
                                linewidth=0.8, clip_on=False, zorder=3))
     ax.text(mw, mh, text, ha='center', va=va, color=color,
-            fontsize=size, zorder=4)
+            fontsize=size, zorder=4, fontweight=weight, fontstyle=style)
 
 
 def circle(ax:    Axes,
@@ -170,7 +174,8 @@ def arrow(ax:      Axes,
           per_cm:  tuple[float, float],
           length:  float = 0.4,
           color:   str = 'black',
-          lw:      float = 0.75
+          lw:      float = 0.75,
+          zorder:  float | None = None
          ) -> None:
     ''' Draw a line from (x0, y0) to (x1, y1) with a curved head, as R's
     shape::Arrows does
@@ -189,10 +194,14 @@ def arrow(ax:      Axes,
         length: the head's length in centimeters
         color:  line and head color
         lw:     line width in points
+        zorder: drawing order of the line and head (default: the line
+                below shapes, the head above)
     '''
     sx, sy = per_cm
-    ax.plot([x0, x1], [y0, y1], color=color, linewidth=lw,
-            solid_capstyle='butt', clip_on=False)
+    line = ax.plot([x0, x1], [y0, y1], color=color, linewidth=lw,
+                   solid_capstyle='butt', clip_on=False)[0]
+    if zorder is not None:
+        line.set_zorder(zorder)
     angle = math.atan2((y1 - y0) * sx, (x1 - x0) * sy)
     cosa, sina = math.cos(angle), math.sin(angle)
     points = []
@@ -202,7 +211,7 @@ def arrow(ax:      Axes,
                        y1 + (sina * dx + cosa * dy) * sy))
     ax.add_patch(Polygon(points, closed=True, facecolor=color,
                          edgecolor=color, linewidth=lw, clip_on=False,
-                         zorder=3))
+                         zorder=3 if zorder is None else zorder))
 
 
 def roundrect(ax:     Axes,

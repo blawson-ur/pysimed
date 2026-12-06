@@ -9,7 +9,7 @@ from matplotlib.axes import Axes
 from matplotlib.colors import to_rgba
 from matplotlib.patches import Rectangle
 
-from pysimed.viz.panels._axes_util import decorate
+from pysimed.viz.panels._axes_util import decorate, place_mapping_text
 from pysimed.viz.panels.base import Panel
 
 STACK_IN: float = 0.474   # height of the variates under the axis, in inches
@@ -139,10 +139,10 @@ class CdfInversionPanel(Panel):
             invert(state.u[j], state.x[j], fill, state.sample_color, fill, 1)
 
         if n == 1:
-            ax.text(0.75 * (state.from_x + state.to_x), 0.1,
-                    f'{round(float(state.u[0]), 3):g} → '
-                    f'{round(float(state.x[0]), 3):g}',
-                    color=state.sample_color, fontsize=10, ha='center')
+            u, x = float(state.u[0]), float(state.x[0])
+            place_mapping_text(
+                ax, state, f'{round(u, 3):g} \u2192 {round(x, 3):g}', u, x,
+                lambda v: np.interp(v, state.grid_x, state.grid_cdf))
         ax.plot(state.grid_x, state.grid_cdf, color=state.population_color,
                 linewidth=lwd, zorder=3, solid_capstyle='butt')
         ax.text(u_x, max(state.u) + 0.045, 'u', ha='center', va='bottom',

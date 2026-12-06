@@ -43,9 +43,27 @@ def resolve_u(u: Any) -> Any:
 
 
 ################################################################################
+def need(function: str, **required: object) -> None:
+    ''' Raise TypeError for a required argument that was not given
+
+    (R's required arguments follow u, which has a default; Python cannot
+    express that, so they default to None.)
+
+    Parameters:
+        function: the function's name
+        required: the required arguments, by name
+    '''
+    for name, value in required.items():
+        if value is None:
+            raise TypeError(
+                f"{function}() missing required argument: '{name}'")
+
+
+################################################################################
 @public
 class InversionResult(list):
-    ''' The variates (a plain list) plus handles to the plot
+    ''' The variates (a plain list) plus handles to the plot (to mimic
+        R's ability to continue drawing on the same inversion plot)
 
     Parameters:
         values:  the generated variates
@@ -191,6 +209,10 @@ def _setup_continuous(dist:             Distribution,
         pdf_ymax = float(np.max(dist.pdf(grid_x)))
     else:
         pdf_ymax = float(max(1.75 * pdf_y.max(), make_hist(xx)[1].max()))
+    if not math.isfinite(pdf_ymax):          # R stops with an obscure error
+        raise ValueError('the pdf is infinite at an end of the plotted range;'
+                         ' use a larger minPlotQuantile or a smaller '
+                         'maxPlotQuantile')
     base = dict(ppf=dist.ppf, has_variates=has_variates, grid_x=grid_x,
                 grid_cdf=np.asarray(dist.cdf(grid_x), float), pdf_x=pdf_x,
                 pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,

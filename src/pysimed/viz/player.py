@@ -117,6 +117,7 @@ class Player:
                          num_steps is unbounded
         show_counter:    show the step counter (e.g., 21/100) in the upper
                          right corner of the window
+        announce:        print "step k ..." in the terminal at each step
         end_fn:          for a run whose length is not known in advance:
                          called when the user asks for the end; it finishes
                          the run and returns the last step
@@ -143,6 +144,7 @@ class Player:
                  print_fn:        Callable[[str], None] = print,
                  step_cap:        float = math.inf,
                  show_counter:    bool = True,
+                 announce:        bool = True,
                  end_fn:          Callable[[], int] | None = None,
                  jump_fn:         Callable[[int], int] | None = None,
                  jump_label:      str = 'step',
@@ -159,6 +161,7 @@ class Player:
         self.key_source: Iterable[str] | None = key_source
         self.step_cap:   float = step_cap
         self.show_counter: bool = show_counter
+        self.announce:   bool = announce
         self.end_fn:     Callable[[], int] | None = end_fn
         self.jump_fn:    Callable[[int], int] | None = jump_fn
         self.jump_label: str = jump_label
@@ -285,7 +288,8 @@ class Player:
 
     def _announce(self) -> None:
         ''' Report a change of step (or finishing) in the terminal'''
-        if self._reader is None or self._printed == (self.i, self.done):
+        if (not self.announce or self._reader is None
+                or self._printed == (self.i, self.done)):
             return
         self._printed = (self.i, self.done)
         self._print(f'finished at step {self.i}' if self.done

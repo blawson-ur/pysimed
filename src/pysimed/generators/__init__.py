@@ -8,6 +8,7 @@ from .rng_mt19937 import rng
 rng.set_seed(None)  # default rng state will be "fresh, unpredictable entropy"
 
 from .generators            import set_seed, _generate_uniforms
-from .generators_continuous import vexp, vunif
-from .generators_discrete   import vbinom
+from .generators_continuous import (vbeta, vcauchy, vchisq, vexp, vfd, vgamma,
+                                    vlnorm, vlogis, vnorm, vt, vunif, vweibull)
+from .generators_discrete   import vbinom, vgeom, vnbinom, vpois
 from ..utils._error_checks  import check_type, check_range

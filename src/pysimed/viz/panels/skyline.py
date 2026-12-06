@@ -45,6 +45,11 @@ class SkylinePanel(Panel):
         max_events: how many of the most recent events to show (all of them
                     at the end of the simulation)
         title:      title above the plot
+        font_scale: factor for the legend, axis and title text
+        title_pad:  points between the plot and the title
+        tick_scale: factor for the axis numbers alone (on top of font_scale)
+        axis_label: a label for the horizontal axis, placed just beyond its
+                    right end (None for none)
         theme:      colors and font sizes
     '''
 
@@ -58,6 +63,10 @@ class SkylinePanel(Panel):
                  show:       tuple[bool, bool, bool] = (True, True, True),
                  max_events: int = 15,
                  title:      str | None = None,
+                 font_scale: float = 1.0,
+                 title_pad:  float = 14,
+                 tick_scale: float = 1.0,
+                 axis_label: str | None = None,
                  **kwargs:   object
                 ) -> None:
         if rect is not None:           # the panel is given R's data area; its
@@ -68,6 +77,10 @@ class SkylinePanel(Panel):
         self.show:       tuple[bool, bool, bool] = show
         self.max_events: int = max_events
         self.heading:    str | None = title
+        self.font_scale: float = font_scale
+        self.title_pad:  float = title_pad
+        self.tick_scale: float = tick_scale
+        self.axis_label: str | None = axis_label
 
     ############################################################################
     def draw(self, ax: Axes, state: SkylineState) -> None:
@@ -120,8 +133,10 @@ class SkylinePanel(Panel):
                             linestyle='--', linewidth=1.0, zorder=2)
         self._legend(ax)
         if self.heading:
-            ax.set_title(self.heading, fontweight='bold', pad=14,
-                         fontsize=self.theme.font_small + 1)
+            ax.set_title(self.heading, fontweight='bold',
+                         pad=self.title_pad,
+                         fontsize=(self.theme.font_small + 1)
+                         * self.font_scale)
         self._axes(ax, x_range, max(top, *means))
 
     ############################################################################
@@ -139,9 +154,10 @@ class SkylinePanel(Panel):
                               linewidth=1.0))
         names.append('Avg')
         ax.legend(handles, names, loc='upper center', ncol=len(names),
-                  fontsize=self.theme.font_small - 1, edgecolor='black',
-                  fancybox=False, framealpha=1, borderpad=0.6,
-                  handlelength=3, columnspacing=1.8)
+                  fontsize=(self.theme.font_small - 1) * self.font_scale,
+                  edgecolor='black', fancybox=False, framealpha=1,
+                  borderpad=0.6, handlelength=3 * self.font_scale ** 0.5,
+                  columnspacing=1.8 * self.font_scale)
 
     ############################################################################
     def _axes(self,
@@ -175,8 +191,15 @@ class SkylinePanel(Panel):
         ax.spines['left'].set_position(('axes', y_col))
         # the horizontal axis runs from the vertical one to the last of
         # pretty's marks or the edge of the region, whichever comes first
-        ax.spines['bottom'].set_bounds(lo + y_col * (hi - lo),
-                                       min(pretty[-1], hi))
+        end = min(pretty[-1], hi)
+        ax.spines['bottom'].set_bounds(lo + y_col * (hi - lo), end)
+        if self.axis_label:
+            ax.annotate(self.axis_label, xy=(end, X_AXIS_AT * 100 / (y1 - y0)),
+                        xycoords=('data', 'axes fraction'), xytext=(4, 0),
+                        textcoords='offset points', ha='left', va='center',
+                        annotation_clip=False,
+                        fontsize=(self.theme.font_small + 1) * self.font_scale)
         ax.spines['left'].set_bounds(0, max(y_ticks))
         ax.set_xticklabels([f'{v:g}' for v in x_ticks])
-        ax.tick_params(labelsize=self.theme.font_small - 1)
+        ax.tick_params(labelsize=(self.theme.font_small - 1)
+                       * self.font_scale * self.tick_scale)

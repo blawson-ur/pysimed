@@ -302,7 +302,8 @@ def animate_ssq(simulation:    Simulation,
     else:
         player = Player(
             scene, recorder.frame, plot_delay=plot_delay,
-            show_counter=False, end_fn=recorder.end, jump_fn=recorder.jump,
+            show_counter=False, announce=False, end_fn=recorder.end,
+            jump_fn=recorder.jump,
             jump_label='arrival',
             terminal_commands={
                 'job': ('job N', 'show the attributes of the Nth job',

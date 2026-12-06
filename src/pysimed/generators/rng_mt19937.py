@@ -17,10 +17,13 @@ if BENCHMARK:
     print(f"******************************************************")
 
     ### imports for using R simEd generator
+    # (silence UserWarnings only while importing rpy2; a global filter would
+    # also hide pysimed's own warnings, e.g., about jobImage)
     import warnings
-    warnings.filterwarnings("ignore", category=UserWarning)
-    import rpy2.robjects as robjects
-    from rpy2.robjects.packages import importr
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        import rpy2.robjects as robjects
+        from rpy2.robjects.packages import importr
     import numpy
 else:
     ### imports for using numpy.random's MT19937 generator w/ streams

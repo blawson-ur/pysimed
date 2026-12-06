@@ -1,7 +1,8 @@
 ''' Axes decoration shared by the inversion panels'''
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Literal
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -112,3 +113,66 @@ def continuation_dots(ax:    Axes,
     ys = y + per_pt * (gap + 3.6 * np.arange(3))
     ax.scatter([x] * 3, ys, s=4, color=color, alpha=0.85, linewidths=0,
                zorder=5, clip_on=False)
+
+
+################################################################################
+def place_mapping_text(ax:     Axes,
+                       state:  Any,
+                       label:  str,
+                       u:      float,
+                       x:      float,
+                       cdf_at: Callable[[float], float]
+                      ) -> None:
+    ''' Write the "u -> x" text of a single inversion where it crosses no line
+
+    The text is tried centered near the top of the plot, then centered just
+    above the horizontal axis, then beside the dropped vertical line (right of
+    it, then left), then at positions across the bottom and the top; the
+    first place that the cdf, the horizontal dashed line (at u) and the
+    dropped line (at x) all miss is used. The cdf never decreases, so it
+    crosses a horizontal band of the plot only if it is below the band's top at
+    the text's left end and above its bottom at the right end.
+
+    Parameters:
+        ax:     the Axes
+        state:  an object with axis_lo, axis_hi and sample_color
+        label:  the text
+        u:      the u value
+        x:      the variate
+        cdf_at: the population cdf, as a function of x
+    '''
+    lo, hi = state.axis_lo, state.axis_hi
+    gap = 0.015 * (hi - lo)
+    text = ax.text(0, 0, label, color=state.sample_color, fontsize=10,
+                   ha='left', va='bottom')
+    (x0, y0), (x1, y1) = ax.transData.inverted().transform(
+        text.get_window_extent().get_points())
+    w, h = x1 - x0, y1 - y0
+    pad = 0.02
+    top, bottom = 0.97 - h, 0.03                # lower edges of the two rows
+    line_end = min(max(x, lo), hi)           # right end of the horizontal line
+
+    def clear(left: float, low: float) -> bool:
+        ''' Whether text with this lower left corner touches no line
+
+        Parameters:
+            left: left edge of the text
+            low:  bottom edge of the text
+        Returns:
+            True if the cdf and both dashed lines miss it (bool)
+        '''
+        right, high = left + w, low + h
+        if left < lo or right > hi:
+            return False
+        if cdf_at(right) >= low - pad and cdf_at(left) <= high + pad:
+            return False                        # the cdf runs through it
+        if low - pad <= u <= high + pad and left - gap <= line_end:
+            return False                        # the horizontal line does
+        return not (left - gap <= x <= right + gap and low - pad <= u)
+
+    candidates = [((lo + hi) / 2 - w / 2, top), ((lo + hi) / 2 - w / 2, bottom),
+                  (x + 2 * gap, bottom), (x - 2 * gap - w, bottom)]
+    for row in (bottom, top):
+        candidates += [(left, row) for left in np.linspace(lo, hi - w, 25)]
+    left, low = next((c for c in candidates if clear(*c)), candidates[2])
+    text.set_position((left, low))

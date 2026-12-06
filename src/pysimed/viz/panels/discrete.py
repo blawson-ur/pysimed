@@ -9,7 +9,8 @@ from matplotlib.axes import Axes
 from matplotlib.colors import to_rgba
 
 from pysimed.viz.panels._axes_util import (clip_to_range,
-                                           continuation_dots, decorate)
+                                           continuation_dots, decorate,
+                                           place_mapping_text)
 from pysimed.viz.panels.base import Panel
 from pysimed.viz.panels.cdf_inversion import (draw_dots, layout_cex,
                                               point_size)
@@ -151,9 +152,10 @@ class DiscreteCdfPanel(Panel):
                    fill, 1)
 
         if n == 1:
-            ax.text(0.75 * (state.from_x + state.to_x), 0.1,
-                    f'{round(float(state.u[0]), 3):g} → {int(state.x[0])}',
-                    color=state.sample_color, fontsize=10, ha='center')
+            u = float(state.u[0])
+            place_mapping_text(ax, state, f'{round(u, 3):g} \u2192 '
+                               f'{int(state.x[0])}', u, float(state.x[0]),
+                               lambda v: float(state.cdf(math.floor(v))))
         draw_step_cdf(ax, state, state.population_color, lwd)
         ax.text(u_x, max(state.u) + 0.045, 'u', ha='center', va='bottom',
                 clip_on=False, fontsize=10)

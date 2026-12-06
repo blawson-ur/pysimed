@@ -9,8 +9,8 @@ Where the Python port differs from the R code, and why.
   in R; the port uses the current position.
 - `checkQuants`: R's error message names `q1` twice ("'x' must be less than
   'x'"); the port names both arguments.
-- `igamma` (when built): R labels the second title parameter beta with
-  `scale`, but beta is the rate; the port will label it correctly.
+- `igamma`: when `rate` is given, R labels the title's beta with `scale`, but
+  beta is the rate; the port shows the rate.
 - Discrete counts (when built): R sizes count arrays with `getQuantile(0.999)`,
   which an unbounded distribution's sample can exceed; the port uses
   dictionaries.
@@ -93,6 +93,108 @@ Where the Python port differs from the R code, and why.
   functions' pdf plot.
 - Titles read `Binomial (n = 7, p = 0.4)`, without R's spaces inside the
   parentheses (as for `inorm`).
+
+## Continuous i* functions (`ibeta`, `icauchy`, `ichisq`, `iexp`, `ifd`, `igamma`, `ilnorm`, `ilogis`, `inorm`, `it`, `iunif`, `iweibull`)
+- Parameters R leaves without a default (`shape1`, `df`, `shape`, ...) must
+  follow `u`, which has one; Python cannot express that, so they default to
+  `None` and a missing one raises `TypeError`. The same goes for `ncp`
+  (R tests `missing(ncp)`): `None` is the central distribution. `iunif`'s
+  `min` and `max` keep R's names, shadowing the builtins inside the function.
+- `ncp` must be non-negative for `ibeta` and `ifd`; R has no check there and
+  returns `NaN`. (`ichisq` and `it` check it, as in R.)
+- scipy has no noncentral beta; it is built from the noncentral F, and agrees
+  with R's `dbeta`/`pbeta`/`qbeta` with `ncp` (to about 1e-7; `it` with `ncp`
+  differs from R only in tail probabilities below 1e-14).
+- `igamma`: `rate` and `scale` are alternatives, as in R (both must agree,
+  tested exactly as R does: `rate != 1 / scale`).
+- R stops with "need finite 'ylim' values" when the density is infinite at a
+  plotted limit (e.g., `igamma(shape = 0.5)` or `ibeta` with shapes below 1,
+  whose default or chosen quantile is 0 or 1); the port raises a `ValueError`
+  that says so.
+- Titles are as R's, with mathtext for the Greek letters, e.g.
+  `Student's t ($\nu$ = 5, $\mu$ = 10)`.
+
+## Discrete i* functions (`igeom`, `inbinom`, `ipois`)
+- `ipois`'s parameter is `lambda_`: R's `lambda` is a Python keyword.
+- `inbinom`: `size` must be positive (R's check allows 0, though its help says
+  strictly positive, and a size of 0 cannot be plotted). With `mu` the success
+  probability is `size / (size + mu)`, as in R.
+- `igeom` counts failures before the first success (from 0, as R does); it is
+  built on scipy's negative binomial with size 1, since scipy's `geom` starts
+  at 1. `prob` of exactly 1 is refused, as R's `checkVal` does.
+- Everything said above for `ibinom` applies: dictionaries for counts, the
+  dashed vertical stopping at the riser's bottom, the window sizes, and so on.
+
+## The other v* generators
+- Following `vunif`, `vexp` and `vbinom`: `stream` defaults to 0 (R's default,
+  `NULL`, draws from R's own generator), and `asDict` gives `u` and `x` (R's
+  list also holds a `quantile` function and a `text` title).
+- As in the i* functions, `ncp` (`vbeta`, `vchisq`, `vfd`, `vt`), `rate` and
+  `scale` (`vgamma`), and `prob` and `mu` (`vnbinom`) default to `None`, which
+  stands for R's `missing()`; an explicit `ncp = 0` takes the noncentral
+  path, as in R. `vpois`'s parameter is `lambda_` (a Python keyword).
+- `vnbinom`: `size` must be positive (R's check allows 0).
+- `vbeta`: the noncentral beta is built from scipy's noncentral F, as for
+  `ibeta`.
+
+## oBatch
+- Written after R 2.1.0's `oBatch` (and checked against it: the estimate, the
+  standard error and the interval agree to rounding error). `theta` is
+  `np.mean`, `np.quantile`, `"mean"` or `"quantile"` (R: `mean`, `quantile`,
+  or those names); the result is a dict with `estimate`, `standard_error` and
+  `conf_int` (a tuple), where R has `estimate`, `standard.error` and
+  `conf.int`. The checks and their messages are R's; a bad `q` or `d` raises
+  the same kind of error as the other functions (`TypeError`/`ValueError`).
+
+## ssqvis
+- The simulation is R's event loop, written as a generator that yields the
+  whole window (a `VisFrame`) at each of R's pauses (`PauseCurrPlot`): a run
+  with 4 arrivals has the same 58 pauses as R's, plus a final "Execution
+  Finished" picture. Its results equal `ssq`'s for the same seed (same streams
+  and draws), including the series (see the next item), and it is checked
+  against `ssq` rather than against R's own `ssqvis` output.
+- As for `ssq`, the series of a run ended by `maxTime` are extended to
+  `maxTime` and equal in length (R's `numInSystemN` is one short and its
+  skyline stops at the last event); the tables' time averages cover the same
+  series. A run quit before anything happened reports 0 for the time averages
+  (as R) and `NaN` for `avgWait` and `avgSojourn` (R gives 0 or the wait of a
+  job still in service).
+- `seed` must be a positive integer (R's `ssqvis` check is `minex = 1`, which
+  refuses `seed = 1`; `ssq` uses `minex = 0`).
+- The window is 7.2 by 7.85 inches (R's is 5.5 by 6, with the same
+  proportions) with a strip below for the status line; fonts are somewhat
+  smaller relative to the boxes, as matplotlib's default font is wider than
+  R's. The skyline is `SkylinePanel` (shared with `ssq`), so its y range,
+  legend and axes differ a little from R's `PlotSkyline`.
+- The title of the inversion plot reads `Exp (λ = 1)`; R prints the raw
+  expression (`"Exp (" ~ lambda ~ "=" ~ 1 ~ ")\n"`). "Mininum" in R's chyron
+  is spelled "Minimum".
+- The calendar time shown is the exact value (R makes it a rounded string with
+  `pround`, and later compares such strings: `arr1 < cmp1` for the next event
+  is a text comparison); the next event is encircled by the numeric comparison.
+- Stepping: `jump N` goes to the first step of the Nth arrival, `e` runs to
+  the end and `q` stops where it is, as in R. After `e` or a jump, the steps
+  skipped are not built, so going back from there shows the step before the
+  skip. "Back" (new) otherwise works as in `ssq`.
+- `showProgress` is off by default while animating (in `ssq` it defaults to
+  `None`: on without animation, off with it; `ssqvis` has the parameter, which R
+  lacks, defaulting to `False`), so the bar does not appear in the terminal
+  while stepping through a window.
+- The inversion plot and the timeline use one horizontal width for the
+  interarrival and the service time (the widest of the two processes' 0.01 to
+  0.99 quantile ranges), so the scale does not change from one to the other;
+  R uses each process's own range.
+- The final window's time-persistent statistics run to the end of the
+  simulation, so they agree with the returned and printed statistics. R's
+  final table, for a run that ends at `maxTime`, stops at the last event
+  before it (`drawCurrStatsTable` backs `timesPos` up by one), so it differs
+  slightly from R's own summary (e.g., 5.850 against 5.849 for
+  `maxTime=100, seed=12345`); an R bug, reported separately.
+- The timeline's dots are teal for arrivals and orange for completions (R's
+  new and old times are white and grey), and the window is laid out wider than
+  R's, with the top pane and the queue stretched to R's pixel proportions.
+- Not provided: custom interarrival and service functions, `maxInSystem` and
+  the `D` type (as in R's `ssqvis`), and `jobImage` (warns and is ignored).
 
 ## Different mechanism, same intent
 - `respectLayout` becomes `axes=`: pass one Axes per plot shown.
