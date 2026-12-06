@@ -17,6 +17,15 @@ In an interactive plot press `h` for the keys: arrows or ENTER to step,
 `j` to jump, `e` for the end, `q` to quit. The terminal works too: type
 `b`, `j 12`, `e`, `q`, ... and press ENTER (ENTER alone steps forward).
 
+Two data sets come with the package, loaded on first use:
+
+```python
+from pysimed import queueTrace, tylersGrill   # dicts of arrays
+
+queueTrace['arrivalTimes'], queueTrace['serviceTimes']   # 1000 jobs
+tylersGrill['arrivalTimes'], tylersGrill['serviceTimes'] # 1434 and 110 times
+```
+
 See `DEVIATIONS.md` for where the port intentionally differs from R.
 
 Every function's help (`help(inorm)`) has an `Examples:` section written as

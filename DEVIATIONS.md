@@ -352,3 +352,14 @@ Where the Python port differs from the R code, and why.
   the job numbers have 3 digits).
 - Not provided: `plotQueueFcn`, `plotSkylineFcn`, `axes` and `jobImage`; each
   warns and is ignored.
+
+## Data sets
+- `queueTrace` and `tylersGrill` are loaded on first use from
+  `from pysimed import queueTrace, tylersGrill` (as the `v*` generators are).
+  Each is a dict with the keys `'arrivalTimes'` and `'serviceTimes'` (R's `$`
+  becomes brackets) holding read-only NumPy arrays; R's `queueTrace` is a data
+  frame (though its help says a list), here a dict like `tylersGrill`, whose two
+  vectors have different lengths. `tylersGrill`'s times are integers, as in R.
+- R's help example for `queueTrace` returns the first time on every call (it
+  assigns with `<-` inside the function); the port's example returns each time
+  in turn, starting over at the end.
