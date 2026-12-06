@@ -63,7 +63,9 @@ def animate_msq(simulation:    Simulation,
     if any(show_skyline):
         panels.append(SkylinePanel(plot_rect(len(panels), rows),
                                    show=show_skyline, max_events=max_events,
-                                   title=skyline_title, axis_label='t'))
+                                   title=skyline_title, axis_label='t',
+                                   numbers_left=CANVAS[0] - plot_rect(
+                                       len(panels), rows)[1]))
     import matplotlib.pyplot as plt
     fig = plt.figure(figsize=(FIGSIZE[0] * ZOOM, FIGSIZE[1] * ZOOM))
     scene = Scene(panels, canvas=CANVAS, figsize=FIGSIZE, fig=fig)

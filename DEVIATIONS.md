@@ -304,6 +304,17 @@ Where the Python port differs from the R code, and why.
   data, and is labeled `t` just beyond its right end, as in `ssqvis`; the axis
   always ends where the curves stop drawing, so its length does not change
   from frame to frame. (`msq` too.)
+- The skyline's vertical axis is placed so that the white space from the
+  window's left edge to the left of its numbers equals that from where the
+  curves stop to the window's right edge; the curves therefore start a little
+  to the right of the axis, further in than the queue picture's left border.
+  (`msq` too.)
+- The skyline's horizontal axis line begins at 0 while 0 is the first time
+  shown (it extends left, to the vertical axis, only once the times have
+  shifted), and a time and tick left of where the line begins is not drawn. A
+  skyline with nothing plotted yet has a vertical axis labeled 0 and 1. (R
+  draws the axis line from the left of the plot, and its tick labels, even
+  where they stand alone.) Applies to `ssq`, `msq` and `ssqvis`.
 - The skyline legend always lists "Avg". R's legend leaves it out when the
   system skyline is off (a logical index recycled by `[show]`), although the
   dashed averages are drawn.
@@ -327,8 +338,16 @@ Where the Python port differs from the R code, and why.
   with several servers it draws the dots (and loses a job) while the queue
   still fits, and can leave out the newest job; the port compares the number
   of jobs waiting.
-- The departure arrow starts at the right side of the servers' outlines, not
-  inside them as R's does (so that it crossed the outline), and the queue
+- The text in the servers is 1.25 times R's sizes (R's leave the boxes looking
+  empty); the job number is scaled down for 24 or so servers, whose boxes are
+  short.
+- With 4 servers the boxes fill the stack's height, as R's formula does from
+  5 servers on (R's own for 4 leaves them short, with a wide white gap between).
+- The servers' outlines end at x=180 (R's: 184), and the job that has just left
+  sits just right of the servers' boxes (x of at least 182.5 for a short
+  number; with one or three servers a server box is at its height), so it
+  touches neither a server nor the arrowhead, and the departure arrow starts at their right
+  side, not inside them as R's does (so that it crossed the outline), and the queue
   shows at most 7 jobs (R's 8 hang out of the queue's lines on the left once
   the job numbers have 3 digits).
 - Not provided: `plotQueueFcn`, `plotSkylineFcn`, `axes` and `jobImage`; each

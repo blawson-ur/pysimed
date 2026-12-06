@@ -50,6 +50,11 @@ class SkylinePanel(Panel):
         font_scale: factor for the legend, axis and title text
         title_pad:  points between the plot and the title
         tick_scale: factor for the axis numbers alone (on top of font_scale)
+        numbers_left: canvas x (hundredths of an inch from the window's left
+                    edge) at which the numbers on the vertical axis begin;
+                    the data starts to the right of the axis, so the curves
+                    keep clear of it (None: R's placement, the axis a little
+                    left of the data)
         axis_label: a label for the horizontal axis, placed just beyond its
                     right end (None for none)
         theme:      colors and font sizes
@@ -69,6 +74,7 @@ class SkylinePanel(Panel):
                  title_pad:  float = 14,
                  tick_scale: float = 1.0,
                  axis_label: str | None = None,
+                 numbers_left: float | None = None,
                  **kwargs:   object
                 ) -> None:
         if rect is not None:           # the panel is given R's data area; its
@@ -83,6 +89,7 @@ class SkylinePanel(Panel):
         self.title_pad:  float = title_pad
         self.tick_scale: float = tick_scale
         self.axis_label: str | None = axis_label
+        self.numbers_left: float | None = numbers_left
 
     ############################################################################
     def draw(self, ax: Axes, state: SkylineState) -> None:
@@ -168,6 +175,42 @@ class SkylinePanel(Panel):
                   columnspacing=1.8 * self.font_scale)
 
     ############################################################################
+    def _place_axis(self,
+                    ax:      Axes,
+                    x_range: tuple[float, float],
+                    y_ticks: list[float]
+                   ) -> float:
+        ''' Put the vertical axis where its numbers begin at numbers_left, and
+        start the data a little to the right of it (the data still ends where
+        it does, so the curves stop in line with the queue picture's border)
+
+        Parameters:
+            ax:      the Axes
+            x_range: the times shown
+            y_ticks: the numbers on the vertical axis
+        Returns:
+            the axis's place, as a fraction of the Axes's width (float)
+        '''
+        from matplotlib.font_manager import FontProperties
+        from matplotlib.textpath import TextToPath
+        assert self.rect is not None and self.numbers_left is not None
+        left, right = self.rect[0], self.rect[1]       # the whole region
+        pad = (right - left) * PAD / (1 + 2 * PAD)     # R's 4% beyond the data
+        data_right = right - pad
+        # the numbers' width, plus the tick and the space between (matplotlib's
+        # 3.5 points each)
+        size = ((self.theme.font_small - 1) * self.font_scale
+                * self.tick_scale)
+        width_pt = max(TextToPath().get_text_width_height_descent(
+            f'{v:g}', FontProperties(size=size), False)[0] for v in y_ticks)
+        axis_x = self.numbers_left + (width_pt + 7.0) / 72 * 100
+        data_left = axis_x + Y_AXIS_AT * 100 - 0.0     # clear of the axis
+        scale = (x_range[1] - x_range[0]) / (data_right - data_left)
+        ax.set_xlim(x_range[0] - (data_left - left) * scale,
+                    x_range[1] + (right - data_right) * scale)
+        return float((axis_x - left) / (right - left))
+
+    ############################################################################
     def _axes(self,
               ax:      Axes,
               x_range: tuple[float, float],
@@ -185,18 +228,29 @@ class SkylinePanel(Panel):
         x0, x1, y0, y1 = self.rect                 # hundredths of an inch
         for side in ('top', 'right'):
             ax.spines[side].set_visible(False)
-        lo, hi = ax.get_xlim()
-        # a last tick beyond the data is left off (as in ssqvis)
-        pretty, _ = trim_ticks([float(v) for v in r_pretty(*x_range)],
-                               x_range[1])
-        x_ticks = [v for v in pretty if lo <= v <= hi]
         y_ticks: list[float] = [float(v) for v in
                                 range(int(np.floor(y_top)) + 1)]
         if y_ticks[-1] > 5:
             y_ticks = [float(v) for v in r_pretty(0, y_ticks[-1])]
+        if len(y_ticks) < 2:                 # nothing plotted yet: R's 0 to 1
+            y_ticks = [0.0, 1.0]
+        y_col = Y_AXIS_AT * 100 / (x1 - x0)         # axes fraction
+        if self.numbers_left is not None:
+            y_col = self._place_axis(ax, x_range, y_ticks)
+        lo, hi = ax.get_xlim()
+        # a last tick beyond the data is left off (as in ssqvis)
+        pretty, _ = trim_ticks([float(v) for v in r_pretty(*x_range)],
+                               x_range[1])
+        # the axis line begins at the vertical axis, except that while 0 is
+        # still on the axis (even once the times have begun to shift) it
+        # begins at 0: no line left of 0. The extra shows only when 0 is gone.
+        # A time (and its tick) left of where the line begins is not drawn
+        start = lo + y_col * (hi - lo)
+        if 0.0 in pretty and start <= 0.0 <= hi:
+            start = 0.0
+        x_ticks = [v for v in pretty if start <= v <= hi]
         ax.set_xticks(x_ticks)
         ax.set_yticks(y_ticks)
-        y_col = Y_AXIS_AT * 100 / (x1 - x0)         # axes fraction
         ax.spines['bottom'].set_position(('axes', X_AXIS_AT * 100 / (y1 - y0)))
         ax.spines['left'].set_position(('axes', y_col))
         # the horizontal axis runs from the vertical one to where the curves
@@ -204,7 +258,7 @@ class SkylinePanel(Panel):
         # queue picture above), so it is the same length in every frame
         # whatever the ticks that happen to fall in it
         end = x_range[1]
-        ax.spines['bottom'].set_bounds(lo + y_col * (hi - lo), end)
+        ax.spines['bottom'].set_bounds(start, end)
         if self.axis_label:
             ax.annotate(self.axis_label, xy=(end, X_AXIS_AT * 100 / (y1 - y0)),
                         xycoords=('data', 'axes fraction'), xytext=(4, 0),

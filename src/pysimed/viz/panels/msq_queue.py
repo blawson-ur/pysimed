@@ -16,16 +16,24 @@ from pysimed.viz.panels.queue import (BUSY_SERVER, DROPPED_COLOR, IDLE_SERVER,
 # length of "20" in its server sizes is 1.1 plot units
 UNIT_PER_SCALE: float = 0.055
 
+# the text in the servers is larger than R's sizes, which leave the boxes
+# looking empty
+SERVER_FONT: float = 1.25
+
 # the room the servers' boxes (and, beyond six servers, the progress bar)
 # leave on the right
 MANY_SERVERS: int = 6
 
-# the right side of the servers' outlines, where the departure arrow starts
-# (R starts it inside them, at 180, so that it crosses the outline), and where
-# it ends (a gap from the border equal to the one to the left of the
+# the right side of the servers' outlines (R's is 184, which leaves the
+# finished job's box touching the arrowhead; the outlines stand 5 units beyond
+# the servers' boxes, as they stand 4 on the left), where the departure arrow
+# starts (R starts it inside them, at 180, so that it crosses the outline), and
+# where it ends (a gap from the border equal to the one to the left of the
 # entering job)
-OUTLINE_RIGHT: float = 184.0
+OUTLINE_RIGHT: float = 180.0
 OUT_END: float = 193.2
+SERVER_RIGHT: float = 175.0      # the right of the servers' boxes (160 + 15)
+EXIT_GAP: float = 1.5            # between them and the job that has left
 
 
 class MsqState(Protocol):
@@ -89,7 +97,12 @@ class MsqQueuePanel(QueuePanel):
         if state.next_to_enter > 0:
             self._job(ax, state.next_to_enter, 10, 100)
         if state.new_served > 0:
-            self._job(ax, state.new_served, 184, 100)
+            # the job that has just left sits just right of the
+            # servers' boxes (which end at SERVER_RIGHT), on the outline's
+            # line when that is clear of them
+            self._job(ax, state.new_served,
+                      max(OUTLINE_RIGHT, SERVER_RIGHT + EXIT_GAP
+                          + self._job_half_width(state.new_served)), 100)
 
         self._progress_bar(ax, state)
         self._waiting(ax, state)
@@ -109,14 +122,17 @@ class MsqQueuePanel(QueuePanel):
         top = 140 if k < 4 else 150 + 45 * (k / 24)
         bottom = 60 if k < 4 else 50 - 45 * (k / 24)
         half = max(25 - 4 * k, 4) * 20 * UNIT_PER_SCALE
-        if k >= 5:
+        # R fills the stack's height with the boxes from 5 servers on; with
+        # 4 its formula leaves boxes far shorter than the room they have, so
+        # the stack is filled from 4 on
+        if k >= 4:
             half = (top - bottom) / (k * 2)
 
         for s in range(k):
             y = bottom + (top - bottom) * (s / (k - 1)) if k > 1 else 100
             if s + 1 <= (k + 1) / 2:                 # the outline from here
                 ax.add_patch(Rectangle(
-                    (130, y), 54, top - (y - bottom) - y, fill=False,
+                    (130, y), OUTLINE_RIGHT - 130, top - (y - bottom) - y, fill=False,
                     edgecolor='black', linewidth=0.8, zorder=1))
             if not state.server_busy[s]:
                 self._text(ax, 'idle', 160, y, 15, half, size=15 * fs,
@@ -125,11 +141,13 @@ class MsqQueuePanel(QueuePanel):
             job = state.server_job[s]
             size = 12 if job < 100 else 10 if job < 1000 else 8
             self._text(ax, rf'$c_{{{job}}}$ = {pround(state.server_time[s])}',
-                       160, y, 15, half, size=size * fs, bg=BUSY_SERVER)
+                       160, y, 15, half, size=size * fs * SERVER_FONT,
+                       bg=BUSY_SERVER)
             if k == 1:
                 self._job(ax, job, 139, y)
             else:
-                self._text(ax, str(job), 140, y, 6, half, size=10,
+                self._text(ax, str(job), 140, y, 6, half,
+                           size=10 * SERVER_FONT * min(1.0, half / 6),
                            color='white', bg='#383838', va='center_baseline')
 
     ############################################################################

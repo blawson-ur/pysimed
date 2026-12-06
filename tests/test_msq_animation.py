@@ -350,7 +350,7 @@ def test_waiting_jobs_are_those_after_the_jobs_in_service() -> None:
     scene = draw(frame)
     queue_ax = scene.axes[0]
     big = [t.get_text() for t in queue_ax.texts if t.get_text().isdigit()
-           and t.get_fontsize() > 8]            # the queue's jobs (size 15)
+           and 30 < t.get_position()[0] < 128]     # in the queue's slot
     for job in frame.curr_system[3:]:
         assert str(job) in big
     for job in frame.curr_system[:3]:
@@ -563,7 +563,7 @@ def test_every_waiting_job_stays_inside_the_queue_lines(last: int) -> None:
 def test_the_departure_arrow_starts_at_the_servers_outline() -> None:
     ''' R starts it inside the outline, so it crosses the outline's line'''
     from pysimed.viz.panels import msq_queue
-    assert msq_queue.OUTLINE_RIGHT == 130 + 54          # the outlines' edge
+    assert msq_queue.OUTLINE_RIGHT == 130 + 50          # the outlines' edge
     assert msq_queue.OUT_END < 200
 
 
@@ -585,4 +585,55 @@ def test_the_progress_bar_sits_at_the_bottom_clear_of_the_servers(
     lowest = min(p.get_y() for p in boxes if p.get_facecolor()[:3] ==
                  (0.4980392156862745, 1.0, 0.0))     # chartreuse servers
     assert lowest > bar.get_y() + bar.get_height()
+    scene.close()
+
+
+################################################################################
+def test_four_servers_fill_their_stack_as_three_and_five_do() -> None:
+    ''' R's formula leaves boxes for 4 servers far shorter than the room they
+    have (18 units of white between them, where 3 and 5 have 11 and 6)'''
+    from matplotlib.patches import Rectangle
+    gaps = {}
+    for servers in (3, 4, 5):
+        case = dict(name='x', args={'maxArrivals': 40, 'numServers': servers},
+                    ia=[0.1], sv=[200.0])
+        frames, _ = collect(simulate(case))
+        frame = max(frames, key=lambda f: sum(f.server_busy))
+        assert all(frame.server_busy)
+        scene = draw(frame)
+        boxes = sorted((p for p in scene.axes[0].patches
+                        if isinstance(p, Rectangle)
+                        and p.get_facecolor()[:3] == (0.4980392156862745,
+                                                      1.0, 0.0)),
+                       key=lambda p: p.get_y())
+        gaps[servers] = boxes[1].get_y() - (boxes[0].get_y()
+                                            + boxes[0].get_height())
+        scene.close()
+    assert gaps[3] > gaps[4] > gaps[5] > 0
+    assert gaps[4] < 12
+
+
+################################################################################
+@pytest.mark.parametrize('servers', [1, 2, 3, 4])
+def test_the_finished_job_does_not_touch_a_server_or_the_arrowhead(
+        servers: int) -> None:
+    ''' With one (or three) servers, a server box is at the height of the
+    finished job; its box must stand clear of the server, and of the head'''
+    from matplotlib.patches import Rectangle
+    case = dict(name='x', args={'maxArrivals': 30, 'numServers': servers},
+                ia=[0.2], sv=[2.0 * servers])
+    frames, _ = collect(simulate(case))
+    frame = next(f for f in frames if f.new_served and all(f.server_busy))
+    scene = draw(frame)
+    ax = scene.axes[0]
+    boxes = [p for p in ax.patches if isinstance(p, Rectangle)]
+    servers_right = max(p.get_x() + p.get_width() for p in boxes
+                        if p.get_facecolor()[:3] == (0.4980392156862745,
+                                                     1.0, 0.0))
+    job = next(t for t in ax.texts if t.get_text() == str(frame.new_served)
+               and t.get_position()[0] > 170)
+    half = MsqQueuePanel(plot_rect(0, 2))._job_half_width(frame.new_served)
+    left, right = job.get_position()[0] - half, job.get_position()[0] + half
+    assert left >= servers_right + 1                 # clear of the servers
+    assert right <= 193.2 - 2.2 - 2                  # clear of the arrowhead
     scene.close()

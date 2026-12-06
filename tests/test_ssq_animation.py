@@ -709,16 +709,16 @@ def test_the_skyline_axis_is_the_same_length_in_every_frame() -> None:
     scene = Scene([SkylinePanel(plot_rect(0, 1), show=(True, True, True),
                                 max_events=15, axis_label='t')],
                   canvas=(550, 600), figsize=(5.5, 6.0))
-    spans = set()
+    ends = set()
     for frame in frames[20::7] + frames[-1:]:
         scene.render(frame)
         ax = scene.axes[0]
         lo, hi = ax.get_xlim()
-        a, b = ax.spines['bottom'].get_bounds()
-        spans.add((round((a - lo) / (hi - lo), 9), round((b - lo) / (hi - lo), 9)))
+        ends.add(round((ax.spines['bottom'].get_bounds()[1] - lo) / (hi - lo),
+                       9))
     # it ends where the data does: 4% of the range short of the plot's edge
-    assert len(spans) == 1
-    assert next(iter(spans))[1] == pytest.approx(1.04 / 1.08, abs=1e-6)
+    assert len(ends) == 1
+    assert next(iter(ends)) == pytest.approx(1.04 / 1.08, abs=1e-6)
     scene.close()
 
 
@@ -751,4 +751,106 @@ def test_the_room_above_the_clock_equals_the_room_below_the_count() -> None:
     assert above == pytest.approx(below, abs=0.6)
     assert min(p.get_y() for p in ax.patches if isinstance(p, Rectangle)
                and p.get_height() == 20) < 1       # the bar at the border
+    scene.close()
+
+
+################################################################################
+@pytest.mark.parametrize('max_time', [3.3, 100, 10000])
+def test_the_skyline_margins_left_and_right_are_equal(max_time: float) -> None:
+    ''' White space from the window's left edge to the left of the vertical
+    axis's numbers equals that from where the curves stop to the right edge'''
+    from pysimed.models._ssq_animation import CANVAS
+    case = dict(name='x', args={'maxTime': max_time}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    rect = plot_rect(1, 2)
+    sky = SkylinePanel(rect, show=(True, True, True), max_events=15,
+                       axis_label='t', numbers_left=CANVAS[0] - rect[1])
+    scene = Scene([QueuePanel(plot_rect(0, 2)), sky], canvas=CANVAS,
+                  figsize=(7.5, 6.8 + 0.55))
+    scene.render(frames[-1])
+    fig, ax = scene.fig, scene.axes[1]
+    fig.canvas.draw()
+    render = fig.canvas.get_renderer()
+    width = fig.get_figwidth() * fig.dpi
+    left = min(t.get_window_extent(render).x0 for t in ax.get_yticklabels()
+               if t.get_text())
+    right = width - max(ln.get_window_extent(render).x1 for ln in ax.lines
+                        if len(ln.get_xdata()) > 2)
+    assert left == pytest.approx(right, abs=2)       # pixels of 750
+    scene.close()
+
+
+############################################################################################################################################################
+def test_no_time_tick_is_drawn_left_of_the_axis_line() -> None:
+    ''' A pretty() tick (such as 42 when the times begin at 44.9) left of
+    where the horizontal axis line begins must not be drawn, alone'''
+    from pysimed.models._ssq_animation import CANVAS
+    case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    rect = plot_rect(1, 2)
+    for numbers_left in (None, CANVAS[0] - rect[1]):
+        scene = Scene([SkylinePanel(rect, show=(True, True, True),
+                                    max_events=15,
+                                    numbers_left=numbers_left)],
+                      canvas=CANVAS, figsize=(7.5, 6.8 + 0.55))
+        for frame in frames[30:300:3]:
+            scene.render(frame)
+            ax = scene.axes[0]
+            start = ax.spines['bottom'].get_bounds()[0]
+            ticks = [float(t.get_text()) for t in ax.get_xticklabels()
+                     if t.get_text()]
+            assert all(v >= start - 1e-9 for v in ticks)
+        scene.close()
+
+
+################################################################################
+def test_the_time_axis_has_no_line_left_of_zero() -> None:
+    ''' While the times begin at 0 the axis line begins at 0; once they have
+    shifted (0 is gone) it begins at the vertical axis, left of the first time
+    '''
+    from pysimed.models._ssq_animation import CANVAS
+    case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    rect = plot_rect(1, 2)
+    scene = Scene([SkylinePanel(rect, show=(True, True, True), max_events=15,
+                                numbers_left=CANVAS[0] - rect[1])],
+                  canvas=CANVAS, figsize=(7.5, 6.8 + 0.55))
+    scene.render(frames[5])                     # early: the times begin at 0
+    ax = scene.axes[0]
+    assert ax.spines['bottom'].get_bounds()[0] == 0
+    scene.render(frames[100])                   # shifted
+    ax = scene.axes[0]
+    first = ax.lines[0].get_xdata()[0]
+    assert first > 0 and ax.spines['bottom'].get_bounds()[0] < first
+    scene.close()
+
+
+################################################################################
+def test_no_axis_line_left_of_zero_while_zero_is_still_shown() -> None:
+    ''' Even when the times have begun to shift (0 is a little left of the
+    first time, not yet gone), the line begins at 0 whenever 0 is drawn'''
+    from pysimed.models._ssq_animation import CANVAS
+    case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
+                sv=[0.8, 1.1, 0.5])
+    frames, _ = collect(simulate(case))
+    rect = plot_rect(1, 2)
+    scene = Scene([SkylinePanel(rect, show=(True, True, True), max_events=15,
+                                numbers_left=CANVAS[0] - rect[1])],
+                  canvas=CANVAS, figsize=(7.5, 6.8 + 0.55))
+    seen = set()
+    for frame in frames[:60]:
+        scene.render(frame)
+        ax = scene.axes[0]
+        ticks = [float(t.get_text()) for t in ax.get_xticklabels()
+                 if t.get_text()]
+        start = ax.spines['bottom'].get_bounds()[0]
+        if 0 in ticks:
+            assert start == 0
+            seen.add('zero')
+        else:
+            seen.add('shifted')
+    assert seen == {'zero', 'shifted'}
     scene.close()

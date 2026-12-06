@@ -473,3 +473,35 @@ def test_the_queue_spacing_does_not_change_when_job_10_arrives() -> None:
         positions((1, 2, 3, 8, 10)))
     assert positions((1, 2, 3, 98, 99)) == pytest.approx(
         positions((1, 2, 3, 98, 100)))
+
+
+################################################################################
+def test_the_skyline_axes_in_ssqvis() -> None:
+    ''' No axis line left of 0 while 0 is the first time, no tick alone left
+    of the line, and a 0-to-1 left axis before anything is plotted'''
+    from pysimed.viz.panels import SkylinePanel
+    from pysimed.viz.panels.ssqvis import SKYLINE_PLOT, SsqvisPanel
+    from pysimed.viz.scene import Scene
+    _, frames = simulate(maxTime=100, seed=12345)
+    panels: list[Any] = [
+        SsqvisPanel(anim.canvas_rect((0, 200, 0, 200)), title='t',
+                    font_scale=anim.FONT, width_in=anim.WIDTH),
+        SkylinePanel(anim.canvas_rect(SKYLINE_PLOT), show=(True, True, True),
+                     max_events=15, font_scale=0.72, title_pad=2)]
+    scene = Scene(panels, canvas=anim.CANVAS, figsize=anim.FIGSIZE,
+                  fig=plt.figure(figsize=anim.FIGSIZE))
+    scene.render(frames[0])                        # nothing plotted yet
+    ax = scene.axes[1]
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['0', '1']
+    assert ax.spines['left'].get_bounds() == (0, 1)
+    for frame in frames[::5]:
+        scene.render(frame)
+        ax = scene.axes[1]
+        start = ax.spines['bottom'].get_bounds()[0]
+        ticks = [float(t.get_text()) for t in ax.get_xticklabels()
+                 if t.get_text()]
+        assert all(v >= start - 1e-9 for v in ticks)
+        first = next((ln.get_xdata()[0] for ln in ax.lines
+                      if len(ln.get_xdata()) > 2), None)
+        if first == 0:
+            assert start == 0                      # no line left of 0
