@@ -1,6 +1,7 @@
 ''' Tests for msq: R parity on trace-driven runs, rules, seeds, validation'''
 import json
 import math
+import warnings
 from collections.abc import Callable
 from itertools import cycle
 from pathlib import Path
@@ -17,11 +18,6 @@ from pysimed.models._defaults import (SimState, default_function,
 
 CASES = json.loads((Path(__file__).parent / 'data' / 'msq_r_cases.json')
                    .read_text())
-
-# what R computes wrongly (see DEVIATIONS.md): its sojourn times are those of
-# the first jobs started, not of the jobs that departed
-R_WRONG = ('avgSojourn', 'sojournTimes')
-
 
 ################################################################################
 def trace(values: list[float]) -> Callable[[], float]:
@@ -50,18 +46,17 @@ def run(**kwargs: Any) -> dict[str, Any]:
 
 
 ################################################################################
+@pytest.mark.filterwarnings('ignore:number of jobs that completed')
 @pytest.mark.parametrize('case', CASES, ids=[c['name'] for c in CASES])
 def test_trace_runs_match_r(case: dict[str, Any]) -> None:
     ''' Every statistic and series equals R's, for the same event times'''
     out = run(interarrivalFcn=trace(case['ia']), serviceFcn=trace(case['sv']),
               **case['args'])
     for key, expected in case['r'].items():
-        if key in R_WRONG:
-            continue
         got = out[key]
         if key in ('utilization', 'serverShare'):
             expected = np.atleast_1d(expected)
-        if key in ('balked',):
+        if key in ('rejected',):
             assert got == expected, key
         elif key in ('serverStatusT', 'serverStatusN',
                      'serviceTimesPerServer'):
@@ -76,33 +71,88 @@ def test_trace_runs_match_r(case: dict[str, Any]) -> None:
             assert np.allclose(got, expected, rtol=1e-10, atol=1e-12), key
 
 
-################################################################################
-def test_sojourn_times_are_those_of_the_jobs_that_departed() -> None:
-    ''' R reports the first jobs started (10 here); job 2 left first (1)'''
+############################################################################################################################################################
+def test_only_jobs_that_completed_are_in_the_per_job_results() -> None:
+    ''' Job 1 (service 10) is still in service when job 2 (service 1) leaves,
+    so with maxDepartures=1 only job 2 is in the statistics, as in R 2.1.0'''
     ia = trace([1, 1, 100, 100])
     sv = trace([10, 1, 5, 5])
     out = run(maxArrivals=2, maxDepartures=1, numServers=2,
               interarrivalFcn=ia, serviceFcn=sv)
-    assert out['customerDepartures'] == 1
-    assert out['waitTimes'] == [0.0, 0.0] and out['serviceTimes'] == [10, 1]
+    assert out['numArrivals'] == 2 and out['numDepartures'] == 1
+    assert out['startTimes'] == [2.0]
+    assert out['waitTimes'] == [0.0] and out['serviceTimes'] == [1]
     assert out['sojournTimes'] == [1.0]
-    assert out['avgSojourn'] == 1.0
+    assert out['avgWait'] == 0.0 and out['avgSojourn'] == 1.0
+    assert out['serverShare'] == [0.0, 1.0]
+    assert out['serviceTimesPerServer'] == [[], [1]]
+    assert len(out['interarrivalTimes']) == 2     # one per arrival
+
+
+################################################################################
+def test_no_completed_job_leaves_empty_lists_and_nans() -> None:
+    ''' If the run ends before any job completes, the means are nan'''
+    out = run(maxTime=1.5, interarrivalFcn=trace([1.0]),
+              serviceFcn=trace([10.0]))
+    assert out['numDepartures'] == 0
+    assert out['waitTimes'] == [] and out['startTimes'] == []
+    assert math.isnan(out['avgWait']) and math.isnan(out['avgSojourn'])
+    assert all(math.isnan(v) for v in out['serverShare'])
+
+
+################################################################################
+def test_a_completed_job_arrived_at_start_minus_wait() -> None:
+    ''' The documented way to recover the arrival times of completed jobs'''
+    out = run(maxArrivals=40, seed=5, numServers=3, maxInSystem=5,
+              maxDepartures=25)
+    arrivals = [a for a, r in zip(
+        np.cumsum(out['interarrivalTimes']), out['rejected']) if not r]
+    arrived = np.array(out['startTimes']) - np.array(out['waitTimes'])
+    # each completed job arrived at one of the accepted arrival times
+    assert all(any(abs(a - x) < 1e-9 for x in arrivals) for a in arrived)
+    assert len(out['startTimes']) == out['numDepartures']
 
 
 ################################################################################
 @pytest.mark.parametrize('case', CASES, ids=[c['name'] for c in CASES])
-def test_sojourn_invariants(case: dict[str, Any]) -> None:
-    ''' Sojourn is wait plus service, for the departed jobs, in start order'''
-    out = run(interarrivalFcn=trace(case['ia']), serviceFcn=trace(case['sv']),
-              **case['args'])
-    w, s = out['waitTimes'], out['serviceTimes']
-    assert len(out['sojournTimes']) == out['customerDepartures']
-    both = [a + b for a, b in zip(w, s)]
-    soj = out['sojournTimes']
-    it = iter(both)
-    assert all(any(abs(x - y) < 1e-12 for y in it) for x in soj)  # subsequence
-    if case['args'].get('numServers') == 1:       # one server: R is right too
-        assert np.allclose(soj, case['r']['sojournTimes'])
+def test_per_job_series_have_the_documented_lengths(
+        case: dict[str, Any]) -> None:
+    ''' Per arrival: interarrivalTimes, rejected; per completed job: the rest
+
+    The number of completed jobs is numDepartures, except when completions
+    tie at the end time (case ties4: two jobs finish at exactly maxTime, but
+    the run stops after processing one), where R finds one more.
+    '''
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = run(interarrivalFcn=trace(case['ia']),
+                  serviceFcn=trace(case['sv']), **case['args'])
+    assert len(out['interarrivalTimes']) == len(out['rejected']) \
+        == out['numArrivals']
+    assert sum(out['rejected']) == out['numRejections']
+    done = len(np.atleast_1d(case['r']['startTimes']))
+    assert done in (out['numDepartures'], out['numDepartures'] + 1)
+    for key in ('startTimes', 'waitTimes', 'serviceTimes', 'sojournTimes'):
+        assert len(out[key]) == done, key
+    assert np.allclose(out['sojournTimes'],
+                       np.add(out['waitTimes'], out['serviceTimes']))
+    assert sum(map(len, out['serviceTimesPerServer'])) == done
+    assert done == 0 or math.isclose(sum(out['serverShare']), 1.0)
+
+
+################################################################################
+def test_tied_completions_at_the_end_time_warn_as_in_r() -> None:
+    ''' Two jobs finish at exactly maxTime; the run stops after one of them
+
+    R finds both completed by the end time and warns that the count differs
+    from numDepartures.
+    '''
+    with pytest.warns(UserWarning, match='differs from numDepartures'):
+        out = run(maxTime=5, numServers=2,
+                  interarrivalFcn=trace([1.0, 1.0, 100.0]),
+                  serviceFcn=[lambda: 4.0, lambda: 3.0])
+    assert out['numDepartures'] == 1
+    assert len(out['waitTimes']) == 2
 
 
 ################################################################################
@@ -162,12 +212,12 @@ def test_random_rule_uses_every_server_and_its_own_stream() -> None:
 
 ################################################################################
 def test_a_full_system_rejects_arrivals() -> None:
-    ''' Arrivals beyond maxInSystem are balked and never served'''
+    ''' Arrivals beyond maxInSystem are rejected and never served'''
     out = run(maxArrivals=20, maxInSystem=3, numServers=2,
               interarrivalFcn=trace([0.1]), serviceFcn=trace([5.0]))
-    assert out['customerArrivals'] == 20
-    assert sum(out['balked']) > 0
-    assert len(out['entryTimes']) == 20 - sum(out['balked'])
+    assert out['numArrivals'] == 20
+    assert out['numRejections'] == sum(out['rejected']) > 0
+    assert len(out['rejected']) == 20
     assert max(out['numInSystemN']) == 3
 
 
@@ -298,7 +348,7 @@ def test_animation_arguments_warn_and_the_run_goes_on() -> None:
     messages = [str(w.message) for w in seen]
     assert any('defaulting to showQueue' in m for m in messages)
     assert any('not yet available' in m for m in messages)
-    assert out['customerArrivals'] == 10
+    assert out['numArrivals'] == 10
     with pytest.warns(UserWarning, match='not yet available'):
         msq(maxArrivals=10, seed=1, showSkyline=3, showOutput=False)
     with pytest.warns(UserWarning, match='not yet available'):
@@ -310,29 +360,34 @@ def test_animation_arguments_warn_and_the_run_goes_on() -> None:
 
 ################################################################################
 def test_only_requested_series_are_saved() -> None:
-    ''' The defaults return the summary and entryTimes; flags add series'''
+    ''' The defaults return the summary; flags add series'''
     base = msq(maxArrivals=20, seed=3, showOutput=False)
-    assert set(base) == {'customerArrivals', 'customerDepartures',
+    assert set(base) == {'numArrivals', 'numDepartures', 'numRejections',
                          'simulationEndTime', 'avgWait', 'avgSojourn',
                          'avgNumInSystem', 'avgNumInQueue', 'utilization',
-                         'serverShare', 'entryTimes'}
+                         'serverShare'}
     some = msq(maxArrivals=20, seed=3, saveWaitTimes=True,
                saveServerStatus=True, showOutput=False)
     assert set(some) - set(base) == {'waitTimes', 'serverStatusT',
                                      'serverStatusN'}
     every = msq(maxArrivals=20, seed=3, saveAllStats=True, showOutput=False)
-    assert {'interarrivalTimes', 'balked', 'serviceTimes', 'sojournTimes',
-            'serviceTimesPerServer', 'numInSystemT', 'numInQueueN'} \
-        <= set(every)
+    assert {'interarrivalTimes', 'rejected', 'startTimes', 'serviceTimes',
+            'sojournTimes', 'serviceTimesPerServer', 'numInSystemT',
+            'numInQueueN'} <= set(every)
+    one = msq(maxArrivals=20, seed=3, saveRejected=True, saveStartTimes=True,
+              showOutput=False)
+    assert set(one) - set(base) == {'rejected', 'startTimes'}
 
 
 ################################################################################
 def test_the_summary_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
-    ''' showOutput prints readable lines, one value per server'''
+    ''' showOutput prints each result under the name of its dict key'''
     msq(maxArrivals=30, seed=4)
     text = capsys.readouterr().out
-    assert text.splitlines()[0].startswith('customer arrivals:')
-    assert 'utilization:' in text and 'server share:' in text
+    assert text.splitlines()[0].startswith('numArrivals:')
+    for key in ('numDepartures', 'numRejections', 'utilization',
+                'serverShare'):
+        assert f'{key}:' in text, key
     util = [l for l in text.splitlines() if l.startswith('utilization')][0]
     assert len(util.split()[1:]) == 2             # two servers
     msq(maxArrivals=30, seed=4, showOutput=False)

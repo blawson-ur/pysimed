@@ -1,19 +1,586 @@
-''' msq: a next-event simulation of a multiple-server queue'''
+''' msq: a next-event simulation of a multiple-server queue
+
+The event loop (_simulate) follows R's msq (its main method) closely: two
+event calendars, a loop that gets the next event and handles it by its type,
+and the same helper functions. Differences are listed in DEVIATIONS.md; the
+code marks them.
+
+Jobs are numbered 1, 2, ... in order of arrival (rejected arrivals take a
+number too). Servers are numbered 1, 2, ... in the event types ('s1', ...),
+as in R, and 0, 1, ... in lists.
+'''
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from pysimed.utils._error_checks import validate
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
-from pysimed.models._defaults import resolve_interarrival, resolve_service
+from pysimed.models._defaults import (SimState, resolve_interarrival,
+                                      resolve_service)
+from pysimed.models._enums import (ARRIVAL, SERVER, TIME, STATUS,
+                                   OPEN, CLOSED, IDLE, BUSY, CalendarEnum)
 from pysimed.models._helpers import check_animation
 from pysimed.models._helpers import interactive as _interactive
 from pysimed.models._helpers import make_progress_bar as _make_bar
-from pysimed.models._msq_core import SELECTIONS, simulate
 
 MAX_SERVERS: int = 24          # R's limit: it has 25 streams, one for RAN
+SELECTIONS: tuple[str, ...] = ('LRU', 'LFU', 'CYC', 'RAN', 'ORD')
+
+
+################################################################################
+def _simulate(num_servers:    int,
+              selection:      str,
+              interarrival:   Callable[[SimState], float],
+              services:       Sequence[Callable[[SimState], float]],
+              max_time:       float,
+              max_arrivals:   float,
+              max_departures: float,
+              max_in_system:  float,
+              bar:            Any = None
+            ) -> dict[str, Any]:
+    ''' Simulate a multiple-server queue (R's msq main method)
+
+    Parameters:
+        num_servers:    number of servers
+        selection:      how an idle server is chosen: 'LRU' (idle longest),
+                        'LFU' (least busy so far), 'CYC' (cyclic after the
+                        last one engaged), 'RAN' (at random) or 'ORD' (the
+                        lowest numbered)
+        interarrival:   function giving the time until the next arrival
+        services:       one function per server, giving a service time
+        max_time:       simulated time at which to stop
+        max_arrivals:   number of arrivals after which none are allowed
+        max_departures: number of departures at which to stop
+        max_in_system:  most jobs the system holds; later arrivals are
+                        rejected
+        bar:            a progress bar with update() and close(), counting
+                        to 1000, or None
+    Returns:
+        the statistics and every recorded series; the keys match R's (dict)
+    '''
+    from pysimed.stats import meanTPS
+
+    # the event calendar: the next arrival, and one entry per server
+    #   arrivals: [time of the next arrival, OPEN (allowed) or CLOSED]
+    #   servers:  [time of the next (BUSY) or last (IDLE) completion of
+    #             service, BUSY or IDLE], one entry for each server
+    calendar: dict[CalendarEnum, Any] = {
+        ARRIVAL: [math.inf, CLOSED],
+        SERVER:  [[0.0, IDLE] for _ in range(num_servers)]
+    }
+    server_job = [0] * num_servers     # id of the job each server is serving
+
+    # these two are used, respectively, by CYC and LFU server selection
+    last_server_engaged = 0
+    area_per_server = [0.0] * num_servers
+
+    # per-job lists, optionally returned on exit; the first three have one
+    # entry per arrival (rejected ones too), the rest one entry per job that
+    # started service, in the order the jobs started (the order accepted)
+    per_job_info: dict[str, list[Any]] = {
+        "arrival_times"      : [],   # arrival time of each arrival
+        "interarrival_times" : [],   # interarrival time of each arrival
+        "rejected"           : [],   # whether each arrival was rejected
+        "start_times"        : [],   # start times of all jobs that started
+        "wait_times"         : [],   # wait times of all jobs that started
+        "service_times"      : [],   # service times of all jobs that started
+        "server"             : [],   # server (1, 2, ...) handling each job
+    }
+    entry_times: list[float] = []    # arrival times of those accepted
+
+    curr_in_system: list[int] = []      # ids of jobs currently in service
+                                      # and queue
+    curr_in_service: list[bool] = []    # True for those in service
+
+    # for storing system-state changes: times and corresponding numbers
+    times: list[float] = []
+    nums_in_sys: list[int] = []
+    nums_in_que: list[int] = []
+    nums_in_svr: list[int] = []
+
+    # times of per-customer idle/busy changes to server s, and the number
+    # (0: idle, 1: busy); R repeats the start (0, 0) here, which is dropped
+    times_per_server: list[list[float]] = [[0.0] for _ in range(num_servers)]
+    nums_per_server: list[list[int]] = [[0] for _ in range(num_servers)]
+
+    # initialize system variables
+    t_current = 0.0              # current time
+    num_in_system = 0              # number in the node
+    num_arrivals = 0              # used to count jobs arriving to the system
+    num_started = 0               # used to count jobs that have begun service
+    num_departures = 0            # used to count processed jobs
+    num_rejects = 0               # used to count dropout count
+    shown = 0                    # progress shown so far, out of 1000
+
+    ############################################################################
+    # Setter functions
+    ############################################################################
+    ############################################################################
+    def set_sys_state(t: float, n: int) -> None:
+        ''' Set the current time and number in system/queue/server
+
+        Parameters:
+            t: the time
+            n: the number in the system
+        '''
+        times.append(t)
+        nums_in_sys.append(n)
+        nums_in_que.append(max(0, n - num_servers))
+        nums_in_svr.append(min(num_servers, n))
+
+    ############################################################################
+    def set_svr_state(t: float, n: int, svr: int) -> None:
+        ''' Set the current state of one server
+
+        Parameters:
+            t:   the time
+            n:   0 (idle) or 1 (busy)
+            svr: the server's index in the lists
+        '''
+        times_per_server[svr].append(t)
+        nums_per_server[svr].append(n)
+
+    ############################################################################
+    def set_job_state_arrival(a: float, r: float, rejected: bool) -> None:
+        ''' Set arrival and interarrival times, and whether it was rejected
+
+        Parameters:
+            a:        the arrival time
+            r:        the interarrival time
+            rejected: True if the arrival found the system full
+        '''
+        per_job_info['arrival_times'].append(a)
+        per_job_info['interarrival_times'].append(r)
+        per_job_info['rejected'].append(rejected)
+
+    ############################################################################
+    def set_job_state_service(start_t: float, w: float, s: float,
+                              svr: int) -> None:
+        ''' Set the start, wait and service times of a job that starts service
+
+        Parameters:
+            start_t: when service starts
+            w:       how long it waited
+            s:       its service time
+            svr:     the server's number (1, 2, ...)
+        '''
+        per_job_info['start_times'].append(start_t)
+        per_job_info['wait_times'].append(w)
+        per_job_info['service_times'].append(s)
+        per_job_info['server'].append(svr)
+
+    ############################################################################
+    # Event and server selection functions
+    ############################################################################
+    ############################################################################
+    def get_next_event() -> tuple[CalendarEnum, int, float]:
+        ''' Find the next event: the arrival or completion of service with
+        the least time (the arrival wins a tie, then the lower numbered
+        server)
+
+        Returns:
+            the event's type (ARRIVAL or SERVER), the index of its server
+            in the lists (-1 for an arrival), and its time
+        '''
+        min_time = math.inf
+        min_type = ARRIVAL
+        min_server = -1
+
+        # first search the arrivals calendar
+        if (calendar[ARRIVAL][STATUS] == OPEN
+                and calendar[ARRIVAL][TIME] < min_time):
+            min_time = calendar[ARRIVAL][TIME]
+
+        # then search the list of one-per-server events
+        for i in range(num_servers):
+            if (calendar[SERVER][i][STATUS] == BUSY
+                    and calendar[SERVER][i][TIME] < min_time):
+                min_time = calendar[SERVER][i][TIME]
+                min_type = SERVER
+                min_server = i
+
+        return min_type, min_server, min_time
+
+    ############################################################################
+    def find_a_server_lru() -> int:
+        ''' Use the 'least recently used' criterion: the available server
+        idle longest
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        s = -1
+
+        # find index of first available (idle) server
+        for i in range(num_servers):
+            if calendar[SERVER][i][STATUS] == IDLE:
+                s = i
+                break
+
+        if s == -1:
+            raise RuntimeError('error in finding one idle server')
+
+        # now check the others to find which has been idle longest
+        for i in range(s + 1, num_servers):
+            if (calendar[SERVER][i][STATUS] == IDLE
+                    and calendar[SERVER][i][TIME] < calendar[SERVER][s][TIME]):
+                s = i
+        return s
+
+    ############################################################################
+    def find_a_server_lfu() -> int:
+        ''' Use the 'least frequently used' criterion: the available server
+        with the lowest utilization
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        s = -1
+
+        # find index of first available (idle) server
+        for i in range(num_servers):
+            if calendar[SERVER][i][STATUS] == IDLE:
+                s = i
+                break
+
+        if s == -1:
+            raise RuntimeError('error in finding one idle server')
+
+        # now check the others; area_per_server[s] is just a sum of the
+        # service times completed by server s thus far
+        min_util = area_per_server[s]
+        for i in range(s + 1, num_servers):
+            if calendar[SERVER][i][STATUS] == IDLE:
+                util = area_per_server[i]
+                if util < min_util:
+                    min_util = util
+                    s = i
+        return s
+
+    ############################################################################
+    def find_a_server_cyc() -> int:
+        ''' Use the 'cyclic' criterion: the first available server starting
+        after the most recently engaged
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        nonlocal last_server_engaged
+        s = 0
+        for cnt in range(num_servers):
+            s = (last_server_engaged + cnt) % num_servers
+            if calendar[SERVER][s][STATUS] == IDLE:
+                break
+        last_server_engaged = s + 1        # as in R, a server number
+        return s
+
+    ############################################################################
+    def find_a_server_ran() -> int:
+        ''' Use the 'random' criterion: an available server picked at random
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        from pysimed.generators import vunif
+        avail = [s for s in range(num_servers)
+                 if calendar[SERVER][s][STATUS] == IDLE]
+
+        # R draws from stream num_servers + 1 (ours: num_servers), which with
+        # one server is the service stream, so there no draw is made
+        if num_servers == 1:
+            return avail[0]
+        u = vunif(1, 0.0, 1.0, stream=num_servers)
+        return avail[int(math.floor(len(avail) * u))]
+
+    ############################################################################
+    def find_a_server_ord() -> int:
+        ''' Use the 'in order' criterion: the first available server
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        s = 0
+        for s in range(num_servers):
+            if calendar[SERVER][s][STATUS] == IDLE:
+                break
+        return s
+
+    ############################################################################
+    def find_a_server() -> int:
+        ''' Select a server by the selection criterion
+
+        Returns:
+            the server's index in the lists (int)
+        '''
+        return {'LRU': find_a_server_lru,      # least recently used
+                'LFU': find_a_server_lfu,      # least frequently used
+                'CYC': find_a_server_cyc,      # cyclic, from most recent
+                'RAN': find_a_server_ran,      # random
+                'ORD': find_a_server_ord,      # in order, from first server
+                }[selection]()
+
+    ############################################################################
+    def update_progress_bar(t:            float,
+                            n_arrivals:   int,
+                            n_departures: int
+                           ) -> None:
+        ''' Update the progress bar: by time if there is a limit on it, else
+        by the arrivals or departures, whichever limit is nearer
+
+        Parameters:
+            t:            the current time
+            n_arrivals:   number of arrivals so far
+            n_departures: number of departures so far
+        '''
+        nonlocal shown
+        if max_time < math.inf:
+            fraction = t / max_time
+        elif max_arrivals < max_departures:
+            fraction = n_arrivals / max_arrivals
+        else:
+            fraction = n_departures / max_departures
+        now = int(1000 * min(1.0, fraction))
+        if now > shown:
+            bar.update(now - shown)
+            shown = now
+
+    ############################################################################
+    # Main method
+    ############################################################################
+    set_sys_state(0, 0)
+
+    # generate initial arrival time, and save the first interarrival to
+    # be added below to the list of saved arrivals
+    curr_iar = interarrival(SimState(t_current, 0, 0, 0))
+    calendar[ARRIVAL][TIME] = t_current + curr_iar
+    calendar[ARRIVAL][STATUS] = OPEN   # indicate that arrivals are permitted
+
+    # Continue so long as the maximum simulated time has not been reached, and
+    # the maximum number of departures has not been reached, and there are
+    # jobs in the system still to be flushed out
+    while (t_current < max_time
+           and num_departures < max_departures
+           and (calendar[ARRIVAL][STATUS] == OPEN or num_in_system > 0)):
+
+        event_type, event_server, t_current = get_next_event()
+
+        # handle end of simulation
+        if t_current > max_time:
+            t_current = max_time
+            # ensure max time vals are added to end of times/num structures
+            set_sys_state(t_current, nums_in_sys[-1])
+            # update server states to reflect end of simulation state
+            for s in range(num_servers):
+                set_svr_state(t_current, nums_per_server[s][-1], s)
+            break
+
+        if event_type == ARRIVAL:             # process an arrival
+            # if queue is infinite OR finite with room, process arrival
+            if num_in_system < max_in_system:
+                set_job_state_arrival(t_current, curr_iar, False)
+                num_arrivals += 1
+
+                entry_times.append(t_current)
+
+                num_in_system += 1
+                curr_in_system.append(num_arrivals)
+                curr_in_service.append(False)       # assume not in svc yet
+
+                # the next interarrival is generated here (not after the
+                # if/else) to keep the draws in the order of the original ssq;
+                # the same state is used for a service time drawn below
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_iar = interarrival(sim_state)
+                calendar[ARRIVAL][TIME] += curr_iar
+
+                # handle end-of-simulation scenarios
+                if (calendar[ARRIVAL][TIME] >= max_time
+                        or num_arrivals == max_arrivals):
+                    calendar[ARRIVAL][STATUS] = CLOSED   # NO MORE ARRIVALS
+
+                # if the system was not full, get a service time immediately
+                if num_in_system <= num_servers:
+                    s = find_a_server()
+                    curr_svc = services[s](sim_state)
+
+                    calendar[SERVER][s][TIME] = t_current + curr_svc
+                    calendar[SERVER][s][STATUS] = BUSY    # SERVER IS BUSY
+                    server_job[s] = num_arrivals
+
+                    # add start/service/wait time statistics for the job
+                    set_job_state_service(t_current, 0.0, curr_svc, s + 1)
+                    num_started += 1
+
+                    # update the server's series to the current time state
+                    set_svr_state(t_current, 1, s)
+
+                    # previously assumed this job was not in service
+                    curr_in_service[-1] = True
+
+                    # no need to add to server area here -- server just now
+                    # busy (again)
+            else:                                 # otherwise, a rejection
+                set_job_state_arrival(t_current, curr_iar, True)
+                num_arrivals += 1
+
+                num_rejects += 1
+
+                # see comment above RE having moved this...
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_iar = interarrival(sim_state)
+                calendar[ARRIVAL][TIME] += curr_iar
+                if (calendar[ARRIVAL][TIME] >= max_time
+                        or num_arrivals == max_arrivals):
+                    calendar[ARRIVAL][STATUS] = CLOSED   # NO MORE ARRIVALS
+
+            # add new time interval and system population size
+            set_sys_state(t_current, num_in_system)
+
+        else:                                     # a completion of service
+            assert event_type == SERVER
+            num_departures += 1
+            num_in_system -= 1
+
+            # the server that just finished
+            s = event_server
+
+            # record the index of the job that just completed, and remove
+            # the correct job (not necessarily the first)
+            new_served = server_job[s]
+            idx = curr_in_system.index(new_served)
+            del curr_in_system[idx]
+            assert curr_in_service[idx]                # sanity check
+            del curr_in_service[idx]
+            server_job[s] = 0
+
+            # update time intervals and numbers in system to current state
+            set_sys_state(t_current, num_in_system)
+
+            # add to server area -- job just completed
+            area_per_server[s] += t_current - times_per_server[s][-1]
+
+            if num_in_system >= num_servers:
+                # generate the current service time for the queue
+                sim_state = SimState(t_current, num_in_system,
+                                     max(0, num_in_system - num_servers),
+                                     num_rejects)
+                curr_svc = services[s](sim_state)
+                calendar[SERVER][s][TIME] = t_current + curr_svc
+
+                # the next job to start is the first one not in service
+                to_start_idx = curr_in_service.index(False)
+                server_job[s] = curr_in_system[to_start_idx]
+                curr_in_service[to_start_idx] = True
+
+                set_job_state_service(
+                    t_current,
+                    t_current - entry_times[num_started],
+                    curr_svc,
+                    s + 1)
+                num_started += 1
+
+                # used in computation of LFU server selection (technically
+                # in computation of area_per_server)
+                set_svr_state(t_current, 1, s)
+            else:
+                # nothing waiting in queue -- server goes idle
+                calendar[SERVER][s][STATUS] = IDLE
+                set_svr_state(t_current, 0, s)
+
+        # update console progress bar
+        if bar is not None:
+            update_progress_bar(t_current, num_arrivals, num_departures)
+
+    # ensure bar runs through end (e.g., if maxTime too big for maxArrivals)
+    if bar is not None:
+        bar.update(1000 - shown)
+        bar.close()
+
+    # if the simulation ends on max arrivals or max departures (not max time)
+    # then each per-server series needs an additional value at its end so
+    # that all servers match through the end of the simulation
+    for s in range(num_servers):
+        if (times_per_server[s][-1] != t_current
+                or len(times_per_server[s]) == 1):
+            set_svr_state(t_current, nums_per_server[s][-1], s)
+
+    # jobs still in service at the end (and any still waiting) have not
+    # completed service; with several servers, they are not necessarily the
+    # most recently started jobs.  Only the jobs that completed are in the
+    # per-job statistics (as in R 2.1.0)
+    departed = [st + sv <= t_current for st, sv in
+                zip(per_job_info['start_times'],
+                    per_job_info['service_times'])]
+    if sum(departed) != num_departures:
+        # only if jobs complete at exactly the same time and the run stops
+        # (via maxDepartures) after processing just one of them
+        warnings.warn(
+            f'number of jobs that completed service by the end of the '
+            f'simulation ({sum(departed)}) differs from numDepartures '
+            f'({num_departures}), likely due to tied completion times; '
+            f'sojournTimes and avgSojourn include all jobs that completed by '
+            f'the end time', stacklevel=3)
+
+    def completed(values: list[Any]) -> list[Any]:
+        ''' Keep the entries of the jobs that completed service
+
+        Parameters:
+            values: a value for each job that started
+        Returns:
+            the values of the jobs that completed (list)
+        '''
+        return [v for v, done in zip(values, departed) if done]
+
+    start_times   = completed(per_job_info['start_times'])
+    wait_times    = completed(per_job_info['wait_times'])
+    service_times = completed(per_job_info['service_times'])
+    servers       = completed(per_job_info['server'])
+    sojourn_times = [w + v for w, v in zip(wait_times, service_times)]
+
+    mean = lambda values: sum(values) / len(values) if values else math.nan
+    avg_num_in_sys = meanTPS(times, nums_in_sys)
+    avg_num_in_que = meanTPS(times, nums_in_que)
+
+    util = [meanTPS(times_per_server[s], nums_per_server[s])
+            for s in range(num_servers)]
+    # the share of the completed jobs handled by each server
+    share = [servers.count(s + 1) / len(servers) if servers else math.nan
+             for s in range(num_servers)]
+
+    return {
+        'numArrivals':           num_arrivals,
+        'numDepartures':         num_departures,
+        'numRejections':         num_rejects,
+        'simulationEndTime':     min(t_current, max_time),
+        'avgWait':               mean(wait_times),
+        'avgSojourn':            mean(sojourn_times),
+        'avgNumInSystem':        avg_num_in_sys,
+        'avgNumInQueue':         avg_num_in_que,
+        'utilization':           util,
+        'serverShare':           share,
+        'interarrivalTimes':     per_job_info['interarrival_times'],
+        'rejected':              per_job_info['rejected'],
+        'startTimes':            start_times,
+        'serviceTimes':          service_times,
+        'waitTimes':             wait_times,
+        'sojournTimes':          sojourn_times,
+        'serviceTimesPerServer': [
+            [v for v, who in zip(service_times, servers) if who == s + 1]
+            for s in range(num_servers)],
+        'numInSystemT':          times,
+        'numInSystemN':          nums_in_sys,
+        'numInQueueT':           times,
+        'numInQueueN':           nums_in_que,
+        'serverStatusT':         times_per_server,
+        'serverStatusN':         nums_per_server,
+    }
 
 
 ################################################################################
@@ -33,15 +600,16 @@ def _print_summary(out: dict[str, Any]) -> None:
         '''
         return '  '.join(f'{v:.4f}' for v in values)
 
-    print(f"customer arrivals:     {out['customerArrivals']}")
-    print(f"customer departures:   {out['customerDepartures']}")
-    print(f"simulation end time:   {out['simulationEndTime']:.4f}")
-    print(f"average wait:          {out['avgWait']:.4f}")
-    print(f"average sojourn:       {out['avgSojourn']:.4f}")
-    print(f"average num in system: {out['avgNumInSystem']:.4f}")
-    print(f"average num in queue:  {out['avgNumInQueue']:.4f}")
-    print(f"utilization:           {each(out['utilization'])}")
-    print(f"server share:          {each(out['serverShare'])}")
+    print(f"numArrivals:       {out['numArrivals']}")
+    print(f"numDepartures:     {out['numDepartures']}")
+    print(f"numRejections:     {out['numRejections']}")
+    print(f"simulationEndTime: {out['simulationEndTime']:.4f}")
+    print(f"avgWait:           {out['avgWait']:.4f}")
+    print(f"avgSojourn:        {out['avgSojourn']:.4f}")
+    print(f"avgNumInSystem:    {out['avgNumInSystem']:.4f}")
+    print(f"avgNumInQueue:     {out['avgNumInQueue']:.4f}")
+    print(f"utilization:       {each(out['utilization'])}")
+    print(f"serverShare:       {each(out['serverShare'])}")
 
 
 ################################################################################
@@ -60,6 +628,8 @@ def msq(maxArrivals:           float = math.inf,
         maxEventsPerSkyline:   int = 15,
         saveAllStats:          bool = False,
         saveInterarrivalTimes: bool = False,
+        saveRejected:          bool = False,
+        saveStartTimes:        bool = False,
         saveServiceTimes:      bool = False,
         saveWaitTimes:         bool = False,
         saveSojournTimes:      bool = False,
@@ -129,7 +699,9 @@ def msq(maxArrivals:           float = math.inf,
                                queue); arrivals beyond that are rejected
         maxEventsPerSkyline:   events shown in the skyline plots
         saveAllStats:          save every statistic below
-        saveInterarrivalTimes: save interarrivalTimes (and balked)
+        saveInterarrivalTimes: save interarrivalTimes
+        saveRejected:          save rejected
+        saveStartTimes:        save startTimes
         saveServiceTimes:      save serviceTimes and serviceTimesPerServer
         saveWaitTimes:         save waitTimes
         saveSojournTimes:      save sojournTimes
@@ -153,14 +725,42 @@ def msq(maxArrivals:           float = math.inf,
                                the end, or -1 to step by key (animation)
         axes:                  Axes to draw the animation on (animation)
     Returns:
-        a dict with customerArrivals, customerDepartures, simulationEndTime,
-        avgWait, avgSojourn, avgNumInSystem, avgNumInQueue, utilization and
-        serverShare (the last two lists with one value per server), entryTimes,
-        and the series requested by the save arguments (dict)
+        a dict with numArrivals, numDepartures, numRejections,
+        simulationEndTime, avgWait, avgSojourn, avgNumInSystem,
+        avgNumInQueue, utilization and serverShare (the last two lists with
+        one value per server), and the series requested by the save
+        arguments (dict)
+
+    Indexing of the per-job series:
+        interarrivalTimes and rejected have one entry for every arrival
+        (rejected ones included), so numArrivals of them. startTimes,
+        waitTimes, serviceTimes and sojournTimes have one entry for every
+        job that completed service, so numDepartures of them, in the order
+        the jobs were accepted, which with a FIFO queue is the order they
+        started service. With several servers the jobs need not complete in
+        that order, so the ith entry of waitTimes (say) describes the ith
+        completed job, whose arrival time is startTimes[i] - waitTimes[i].
+        serviceTimesPerServer holds the same service times split by server.
+
+    Jobs not completed when the simulation ends:
+        If the run ends (by maxTime or maxDepartures) with jobs in the
+        system, those jobs have not completed service. They are left out of
+        startTimes, waitTimes, serviceTimes, sojournTimes and
+        serviceTimesPerServer, and of avgWait, avgSojourn and serverShare
+        (the fraction of completed jobs handled by each server). They are
+        counted in numArrivals and appear in interarrivalTimes and rejected,
+        and the time-averaged statistics (avgNumInSystem, avgNumInQueue,
+        utilization) and the series for the numbers in system and queue and
+        the server status cover the whole simulated time. If no job
+        completed, the per-job series are empty and avgWait, avgSojourn and
+        serverShare are nan. If jobs complete at exactly the same time and
+        the run stops (via maxDepartures) after processing just one of them,
+        the number of jobs found completed can differ from numDepartures,
+        and a warning is issued.
 
     Examples:
         >>> out = msq(maxArrivals=100, seed=8675309, showOutput=False)
-        >>> out['customerArrivals'], out['customerDepartures']
+        >>> out['numArrivals'], out['numDepartures']
         (100, 100)
         >>> out = msq(maxTime=100, seed=8675309, numServers=3,
         ...           serverSelection='LFU', showOutput=False)
@@ -198,6 +798,8 @@ def msq(maxArrivals:           float = math.inf,
                          f"{', '.join(SELECTIONS)}")
     server_selection = serverSelection.upper()
     save_flags = dict(saveInterarrivalTimes=saveInterarrivalTimes,
+                      saveRejected=saveRejected,
+                      saveStartTimes=saveStartTimes,
                       saveServiceTimes=saveServiceTimes,
                       saveWaitTimes=saveWaitTimes,
                       saveSojournTimes=saveSojournTimes,
@@ -244,34 +846,28 @@ def msq(maxArrivals:           float = math.inf,
     bar = None
     if showProgress and _interactive():
         bar = _make_bar(max_time, max_arrivals, max_departures)
-    everything = simulate(num_servers, server_selection, interarrival,
-                          services, max_time, max_arrivals, max_departures,
-                          max_in_system, bar)
+    everything = _simulate(num_servers, server_selection, interarrival,
+                           services, max_time, max_arrivals, max_departures,
+                           max_in_system, bar)
 
     # ----- report ------------------------------------------------------------
     if showOutput:
         _print_summary(everything)
-    wanted = ('customerArrivals', 'customerDepartures', 'simulationEndTime',
-              'avgWait', 'avgSojourn', 'avgNumInSystem', 'avgNumInQueue',
-              'utilization', 'serverShare', 'entryTimes')
-    out = {key: everything[key] for key in wanted}
-    if save_flags['saveInterarrivalTimes']:
-        out['interarrivalTimes'] = everything['interarrivalTimes']
-        out['balked'] = everything['balked']
+    wanted = ['numArrivals', 'numDepartures', 'numRejections',
+              'simulationEndTime', 'avgWait', 'avgSojourn',
+              'avgNumInSystem', 'avgNumInQueue',
+              'utilization', 'serverShare']
+    if save_flags['saveInterarrivalTimes']: wanted.append('interarrivalTimes')
+    if save_flags['saveRejected']:          wanted.append('rejected')
+    if save_flags['saveStartTimes']:        wanted.append('startTimes')
     if save_flags['saveServiceTimes']:
-        out['serviceTimes'] = everything['serviceTimes']
-        out['serviceTimesPerServer'] = everything['serviceTimesPerServer']
-    if save_flags['saveWaitTimes']:
-        out['waitTimes'] = everything['waitTimes']
-    if save_flags['saveSojournTimes']:
-        out['sojournTimes'] = everything['sojournTimes']
+        wanted += ['serviceTimes', 'serviceTimesPerServer']
+    if save_flags['saveWaitTimes']:         wanted.append('waitTimes')
+    if save_flags['saveSojournTimes']:      wanted.append('sojournTimes')
     if save_flags['saveNumInSystem']:
-        out['numInSystemT'] = everything['numInSystemT']
-        out['numInSystemN'] = everything['numInSystemN']
+        wanted += ['numInSystemT', 'numInSystemN']
     if save_flags['saveNumInQueue']:
-        out['numInQueueT'] = everything['numInQueueT']
-        out['numInQueueN'] = everything['numInQueueN']
+        wanted += ['numInQueueT', 'numInQueueN']
     if save_flags['saveServerStatus']:
-        out['serverStatusT'] = everything['serverStatusT']
-        out['serverStatusN'] = everything['serverStatusN']
-    return out
+        wanted += ['serverStatusT', 'serverStatusN']
+    return {key: everything[key] for key in wanted}

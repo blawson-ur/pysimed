@@ -239,9 +239,9 @@ def test_summary_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
     for key in ('numArrivals', 'numDepartures', 'numRejections',
                 'simulationEndTime', 'avgWait', 'avgSojourn',
                 'avgNumInSystem', 'avgNumInQueue', 'utilization'):
-        assert f"'{key}':" in text, key
+        assert f"{key}:" in text, key
         assert key in out
-    assert f"'numArrivals':       {out['numArrivals']}" in text
+    assert f"numArrivals:       {out['numArrivals']}" in text
     ssq(maxArrivals=10, seed=1, showProgress=False, showOutput=False)
     assert capsys.readouterr().out == ''
 

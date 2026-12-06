@@ -848,15 +848,15 @@ def ssq(maxArrivals:           float = math.inf,
 
     # ----- report ------------------------------------------------------------
     if showOutput:
-        print(f"'numArrivals':       {sim_results['numArrivals']}")
-        print(f"'numDepartures':     {sim_results['numDepartures']}")
-        print(f"'numRejections':     {sim_results['numRejections']}")
-        print(f"'simulationEndTime': {sim_results['simulationEndTime']:.4f}")
-        print(f"'avgWait':           {sim_results['avgWait']:.4f}")
-        print(f"'avgSojourn':        {sim_results['avgSojourn']:.4f}")
-        print(f"'avgNumInSystem':    {sim_results['avgNumInSystem']:.4f}")
-        print(f"'avgNumInQueue':     {sim_results['avgNumInQueue']:.4f}")
-        print(f"'utilization':       {sim_results['utilization']:.4f}")
+        print(f"numArrivals:       {sim_results['numArrivals']}")
+        print(f"numDepartures:     {sim_results['numDepartures']}")
+        print(f"numRejections:     {sim_results['numRejections']}")
+        print(f"simulationEndTime: {sim_results['simulationEndTime']:.4f}")
+        print(f"avgWait:           {sim_results['avgWait']:.4f}")
+        print(f"avgSojourn:        {sim_results['avgSojourn']:.4f}")
+        print(f"avgNumInSystem:    {sim_results['avgNumInSystem']:.4f}")
+        print(f"avgNumInQueue:     {sim_results['avgNumInQueue']:.4f}")
+        print(f"utilization:       {sim_results['utilization']:.4f}")
 
     wanted = ['numArrivals', 'numDepartures', 'numRejections',
               'simulationEndTime',

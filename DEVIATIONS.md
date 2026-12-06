@@ -22,10 +22,15 @@ Where the Python port differs from the R code, and why.
   is the observation period only when the first time is 0; the port uses the
   period itself. Probabilities outside [0, 1] raise an error (R returns `NA`).
   The result is a dict keyed by label (`'25%'`) in place of a named vector.
-- `msq`: R reports `sojournTimes` as the wait plus service of the first jobs
-  *started*, one per departure, which are not the jobs that *departed* when a
-  later job finishes first (several servers); the port reports the jobs that
-  departed, in order of starting (identical for one server).
+- `msq`: R 2.1.0 fixed the sojourn statistics (earlier versions took the wait
+  plus service of the first jobs *started*, not those that *departed*), and
+  the port follows 2.1.0: completed jobs only (found, as in R, by `start +
+  service <= end time`, with R's warning when that disagrees with
+  `numDepartures` because completions tie at the end), `numRejections`,
+  `rejected` and `startTimes`, `NaN` averages when no job completed, and
+  `serverShare` over the completed jobs. The result names are R 2.1.0's
+  (`numArrivals`, `numDepartures`; `entryTimes` is gone and `balked` is now
+  `rejected`).
 - `ssq`: R 2.1.0 fixed the zero-departure `avgSojourn` and the sojourn
   statistics, and the port follows 2.1.0 (completed jobs only, `numRejections`,
   the per-job lists, `NaN` for an average over no departures). For a run ended

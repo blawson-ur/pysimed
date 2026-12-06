@@ -237,14 +237,14 @@ def ssqvis(maxArrivals:           float = math.inf,
 
     # ----- report ------------------------------------------------------------
     if showOutput:
-        print(f"'numArrivals':       {results['numArrivals']}")
-        print(f"'numDepartures':     {results['numDepartures']}")
-        print(f"'simulationEndTime': {results['simulationEndTime']:.4f}")
-        print(f"'avgWait':           {results['avgWait']:.4f}")
-        print(f"'avgSojourn':        {results['avgSojourn']:.4f}")
-        print(f"'avgNumInSystem':    {results['avgNumInSystem']:.4f}")
-        print(f"'avgNumInQueue':     {results['avgNumInQueue']:.4f}")
-        print(f"'utilization':       {results['utilization']:.4f}")
+        print(f"numArrivals:       {results['numArrivals']}")
+        print(f"numDepartures:     {results['numDepartures']}")
+        print(f"simulationEndTime: {results['simulationEndTime']:.4f}")
+        print(f"avgWait:           {results['avgWait']:.4f}")
+        print(f"avgSojourn:        {results['avgSojourn']:.4f}")
+        print(f"avgNumInSystem:    {results['avgNumInSystem']:.4f}")
+        print(f"avgNumInQueue:     {results['avgNumInQueue']:.4f}")
+        print(f"utilization:       {results['utilization']:.4f}")
 
     wanted = ['numArrivals', 'numDepartures', 'simulationEndTime', 'avgWait',
               'avgSojourn', 'avgNumInSystem', 'avgNumInQueue', 'utilization']
