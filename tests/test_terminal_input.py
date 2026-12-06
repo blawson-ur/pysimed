@@ -180,3 +180,26 @@ def test_the_window_says_nothing_extra_when_the_run_finishes() -> None:
     assert p._status.get_text() == ''             # nothing in the window
     assert p._counter.get_text() == '10/10'       # the counter stays
     assert printed[-1] == 'finished at step 10'   # the terminal still says so
+
+
+################################################################################
+def test_the_animations_do_not_announce_steps_in_the_terminal(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    ''' Every function that animates passes announce=False to its Player, so
+    stepping does not print "step k" in the console'''
+    import ast
+    from pathlib import Path
+    root = Path(__file__).parent.parent / 'src' / 'pysimed'
+    for path in root.rglob('*.py'):
+        if path.name == 'player.py':
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == 'Player'
+                    and any(k.arg == 'plot_delay' and not (
+                        isinstance(k.value, ast.Constant)
+                        and k.value.value == 0) for k in node.keywords)):
+                assert any(k.arg == 'announce'
+                           and isinstance(k.value, ast.Constant)
+                           and k.value.value is False
+                           for k in node.keywords), (path.name, node.lineno)

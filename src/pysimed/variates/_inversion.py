@@ -385,7 +385,7 @@ def run_inversion(dist:              Distribution,
                     f'x = {setup.fmt_x(xx[i - 1])}')
 
         player = Player(scene, frame, plot_delay=plot_delay,
-                        status_fn=status)
+                        status_fn=status, announce=False)
         reached = player.run(len(uu))
         values = values[:reached]
     return InversionResult(values, scene, where.get('cdf'),
