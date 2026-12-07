@@ -11,6 +11,7 @@ DBL_EPS: float = sys.float_info.epsilon
 DBL_MIN: float = sys.float_info.min
 
 
+################################################################################
 def r_pretty(lo:    float,
              hi:    float,
              n:     int = 5,
@@ -78,6 +79,7 @@ def r_pretty(lo:    float,
     return values
 
 
+################################################################################
 def axis_ticks(lo: float, hi: float) -> np.ndarray:
     ''' Tick values within [lo, hi] chosen like R's axis would
 
@@ -92,6 +94,7 @@ def axis_ticks(lo: float, hi: float) -> np.ndarray:
     return ticks[(ticks >= lo - pad) & (ticks <= hi + pad)]
 
 
+################################################################################
 def _nclass(x: np.ndarray, rule: str) -> int:
     ''' Number of classes by R's nclass.FD / scott / Sturges rule
 
@@ -121,6 +124,7 @@ def _nclass(x: np.ndarray, rule: str) -> int:
     return max(1, math.ceil(span / h))
 
 
+################################################################################
 def _hist(x: np.ndarray, rule: str) -> tuple[np.ndarray, np.ndarray]:
     ''' Histogram like R's hist(x, breaks = rule, plot = FALSE)
 
@@ -139,6 +143,7 @@ def _hist(x: np.ndarray, rule: str) -> tuple[np.ndarray, np.ndarray]:
     return breaks, counts / (len(x) * np.diff(breaks))
 
 
+################################################################################
 def make_hist(x: np.ndarray, max_bins: int = 500
              ) -> tuple[np.ndarray, np.ndarray]:
     ''' Histogram of variates, trying fd, then scott, then sturges
@@ -183,6 +188,7 @@ _X11_BASE: dict[str, tuple[int, int, int]] = {
 _X11_SHADE: dict[str, float] = {'1': 1.0, '2': 0.932, '3': 0.804, '4': 0.545}
 
 
+################################################################################
 def r_color(name: str) -> str:
     ''' Translate an R color name that matplotlib does not know
 

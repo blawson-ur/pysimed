@@ -1,4 +1,4 @@
-''' Enumerations for the event calendars of the queueing models (ssq and msq)'''
+''' Enumerations for the event calendars of the queueing models (ssq, msq)'''
 from enum import Enum
 
 

@@ -64,6 +64,7 @@ class SkylinePanel(Panel):
     ylim:   tuple[float, float] | None = None
     border: bool = False
 
+    ############################################################################
     def __init__(self,
                  rect:       tuple[float, float, float, float] | None = None,
                  *,
@@ -130,10 +131,10 @@ class SkylinePanel(Panel):
 
         x_span, y_span = x_range[1] - x_range[0], y_range[1] - y_range[0]
         ax.set_xlim(x_range[0] - PAD * x_span, x_range[1] + PAD * x_span)
-        # R's lower limit (-0.3 times the largest recent value) lets y = 0 drift
-        # down onto the horizontal axis, which sits at a fixed height, whenever
-        # the averages stretch the range; here y = 0 always stays ZERO_ABOVE
-        # inches above the axis
+        # R's lower limit (-0.3 times the largest recent value) lets y = 0
+        # drift down onto the horizontal axis, which sits at a fixed height,
+        # whenever the averages stretch the range; here y = 0 always stays
+        # ZERO_ABOVE inches above the axis
         assert self.rect is not None
         height = (self.rect[3] - self.rect[2]) / 100            # inches
         zero = (X_AXIS_AT + ZERO_ABOVE) / height                # axes fraction

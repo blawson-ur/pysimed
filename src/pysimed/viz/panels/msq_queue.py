@@ -132,8 +132,8 @@ class MsqQueuePanel(QueuePanel):
             y = bottom + (top - bottom) * (s / (k - 1)) if k > 1 else 100
             if s + 1 <= (k + 1) / 2:                 # the outline from here
                 ax.add_patch(Rectangle(
-                    (130, y), OUTLINE_RIGHT - 130, top - (y - bottom) - y, fill=False,
-                    edgecolor='black', linewidth=0.8, zorder=1))
+                    (130, y), OUTLINE_RIGHT - 130, top - (y - bottom) - y,
+                    fill=False, edgecolor='black', linewidth=0.8, zorder=1))
             if not state.server_busy[s]:
                 self._text(ax, 'idle', 160, y, 15, half, size=15 * fs,
                            bg=IDLE_SERVER)

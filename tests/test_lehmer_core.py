@@ -83,3 +83,12 @@ def test_step_limit() -> None:
     assert len(lehmer(13, 31, 1, animate=False, numSteps=10000)) == 10000
     with pytest.raises(ValueError, match='at most 10000'):
         lehmer(13, 31, 1, animate=False, numSteps=10001)
+
+
+def test_degrades_to_zero_is_announced(capsys: pytest.CaptureFixture[str]
+                                      ) -> None:
+    ''' a=6, m=9, seed=3 reaches 0 at once, which R announces'''
+    assert lehmer(6, 9, 3, animate=False) == [0]
+    assert 'Warning: degrades to zero' in capsys.readouterr().out
+    lehmer(13, 31, 1, animate=False)
+    assert 'degrades' not in capsys.readouterr().out

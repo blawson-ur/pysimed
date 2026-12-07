@@ -31,6 +31,7 @@ class GridScene(BaseScene):
         controls:     leave room below the plots for a Player's legend
         gap:          space between plots, in inches; default GAP
         extra_bottom: more room below the last plot, in inches
+        extra_top:    more room above the first plot, in inches
     '''
 
     # distances in inches (at scale 1), so spacing does not stretch when the
@@ -48,6 +49,7 @@ class GridScene(BaseScene):
     FOOTER_IN:    float = 0.18
     COUNTER_IN:   float = 0.048
 
+    ############################################################################
     def __init__(self,
                  panels:       Sequence[Panel],
                  *,
@@ -60,7 +62,8 @@ class GridScene(BaseScene):
                  axes:         Sequence[Axes] | None = None,
                  controls:     bool = True,
                  gap:          float | None = None,
-                 extra_bottom: float = 0.0
+                 extra_bottom: float = 0.0,
+                 extra_top:    float = 0.0
                 ) -> None:
         if axes is not None:
             if len(axes) < len(panels):
@@ -72,6 +75,7 @@ class GridScene(BaseScene):
         self._bottom:          float = (self.BOTTOM if controls
                                         else self.BOTTOM_PLAIN) + extra_bottom
         self._gap:             float = self.GAP if gap is None else gap
+        self._top:             float = self.TOP + extra_top
         self._title_artist:    Text | None = None
         self._subtitle_artist: Text | None = None
         if axes is None:
@@ -83,17 +87,19 @@ class GridScene(BaseScene):
             self.set_title(title or '', subtitle)
         self._connect()
 
+    ############################################################################
     def _scalable_texts(self) -> list[Text]:
         ''' The title and subtitle, which belong to the figure'''
         return [t for t in (self._title_artist, self._subtitle_artist)
                 if t is not None]
 
+    ############################################################################
     def _layout(self) -> None:
         ''' Divide the window into equal rows below the title'''
         n = len(self._axes)
         if n == 0:
             return
-        top = 1 - self.inches(self.TOP)
+        top = 1 - self.inches(self._top)
         gap = self.inches(self._gap)
         h = (top - self.inches(self._bottom) - (n - 1) * gap) / n
         for k, ax in enumerate(self._axes):
@@ -102,15 +108,17 @@ class GridScene(BaseScene):
         self._place_title()
         self._scale_text()
 
+    ############################################################################
     def _place_title(self) -> None:
         ''' Put the subtitle just above the first plot, the title above it'''
-        y = 1 - self.inches(self.TOP) + self.inches(self.HEADER_PAD)
+        y = 1 - self.inches(self._top) + self.inches(self.HEADER_PAD)
         if self._subtitle_artist is not None:
             self._subtitle_artist.set_position((0.5, y))
             y += self.inches(self.HEADER_GAP)
         if self._title_artist is not None:
             self._title_artist.set_position((0.5, y))
 
+    ############################################################################
     def set_title(self, text: str, subtitle: str | None = None) -> None:
         ''' Set or replace the bold title (and optional subtitle)
 

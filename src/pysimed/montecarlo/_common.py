@@ -39,6 +39,7 @@ class Bar:
         show: whether a bar was asked for
     '''
 
+    ############################################################################
     def __init__(self, nrep: int, show: bool) -> None:
         self._bar: Any = None
         self._step: int = max(1, nrep // 1000)
@@ -48,6 +49,7 @@ class Bar:
             self._bar = tqdm(total=nrep, desc='Replications', ncols=80,
                              bar_format='{desc}: {percentage:3.0f}% |{bar}|')
 
+    ############################################################################
     def update(self) -> None:
         ''' Count one replication'''
         if self._bar is not None:
@@ -56,6 +58,7 @@ class Bar:
                 self._bar.update(self._pending)
                 self._pending = 0
 
+    ############################################################################
     def close(self) -> None:
         ''' Run the bar through the end and close it'''
         if self._bar is not None:

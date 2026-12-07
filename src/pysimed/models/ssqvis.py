@@ -271,5 +271,5 @@ def _title(arrival: str, service: str, max_arrivals: float) -> str:
     Returns:
         the title (str)
     '''
-    from pysimed.models._ssq_animation import queue_title
+    from pysimed.models._queue_common import queue_title
     return queue_title(arrival, service, math.inf, max_arrivals)

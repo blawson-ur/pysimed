@@ -19,6 +19,7 @@ class CycleClockState(Protocol):
     m:        int
 
 
+################################################################################
 def label_slots(t: int) -> list[int]:
     ''' Choose which clock slots get a printed value (at most ~20 labels)
 
@@ -38,6 +39,7 @@ def label_slots(t: int) -> list[int]:
 class CycleClockPanel(Panel):
     ''' A circle with the cycle's values around it and a hand on the current'''
 
+    ############################################################################
     def draw(self, ax: Axes, state: CycleClockState) -> None:
         ''' Draw the clock: labels, seed in red, current in yellow, hand, u
 

@@ -2,8 +2,8 @@
 
 As for ssq, the simulation (msq's _simulate) is a generator that yields a
 snapshot (an MsqFrame) after each event. The recorder, the window's geometry
-and the job report are ssq's: only the picture of the queue differs, so this
-module builds the window and hands the rest to _ssq_animation.
+and the job report are ssq's (in _queue_common): only the picture of the
+queue differs, so this module builds the window and hands the rest on.
 '''
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import math
 from typing import Any
 
 from pysimed.models._helpers import DeferredBar
-from pysimed.models._ssq_animation import (CANVAS, FIGSIZE, ZOOM,
-                                           Simulation, SsqRecorder,
-                                           plot_rect)
+from pysimed.models._queue_common import (CANVAS, FIGSIZE, ZOOM,
+                                          QueueRecorder, Simulation,
+                                          plot_rect)
 
 
 ################################################################################
@@ -70,7 +70,7 @@ def animate_msq(simulation:    Simulation,
     fig = plt.figure(figsize=(FIGSIZE[0] * ZOOM, FIGSIZE[1] * ZOOM))
     scene = Scene(panels, canvas=CANVAS, figsize=FIGSIZE, fig=fig)
 
-    recorder = SsqRecorder(simulation, bar)
+    recorder = QueueRecorder(simulation, bar)
     if plot_delay == 0:                       # only the final picture
         recorder.end()
         Player(scene, recorder.frame, plot_delay=0).run(len(recorder.frames))

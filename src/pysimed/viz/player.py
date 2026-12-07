@@ -45,6 +45,7 @@ TERMINAL_KEYS: dict[str, str] = {
 }
 
 
+################################################################################
 def stdin_reader(stdin: Any) -> Callable[[], str | None]:
     ''' Make a non-blocking reader of complete lines from a terminal
 
@@ -130,6 +131,7 @@ class Player:
                          text, function of the argument text)
     '''
 
+    ############################################################################
     def __init__(self,
                  scene:           BaseScene,
                  frame_fn:        Callable[[int], Any],
@@ -190,6 +192,7 @@ class Player:
                     and sys.stdin.isatty():
                 self._reader = stdin_reader(sys.stdin)
 
+    ############################################################################
     def say(self, text: str) -> None:
         ''' Print a message where the player prints its own
 
@@ -198,11 +201,13 @@ class Player:
         '''
         self._print(text)
 
+    ############################################################################
     def _limit(self) -> float:
         ''' The last step the user may reach (float)'''
         return min(self.num_steps, self.step_cap)
 
     # -- key handling (no GUI needed, so it can be tested directly) ----
+    ############################################################################
     def handle_key(self, key: str) -> None:
         ''' React to one key press and redraw
 
@@ -244,6 +249,7 @@ class Player:
         self._redraw()
         self._announce()
 
+    ############################################################################
     def _handle_jump_key(self, key: str) -> None:
         ''' Collect the digits of a jump target
 
@@ -271,21 +277,25 @@ class Player:
                 self._buffer = ''
 
     # -- terminal input (line-based) -----------------------------------
+    ############################################################################
     def _detail_text(self) -> str:
         ''' The function's extra status text for this step (str)'''
         return self.status_fn(self.i) if self.status_fn else ''
 
+    ############################################################################
     def _counter_text(self) -> str:
         ''' The step counter, e.g., "21/100" (or "21" if unbounded) (str)'''
         if math.isinf(self.num_steps):
             return f'{self.i}'
         return f'{self.i}/{int(self.num_steps)}'
 
+    ############################################################################
     def _status_text(self) -> str:
         ''' The status as plain text, for the terminal (str)'''
         of = '' if math.isinf(self.num_steps) else f' of {int(self.num_steps)}'
         return f'step {self.i}{of}   {self._detail_text()}'.rstrip()
 
+    ############################################################################
     def _announce(self) -> None:
         ''' Report a change of step (or finishing) in the terminal'''
         if (not self.announce or self._reader is None
@@ -295,6 +305,7 @@ class Player:
         self._print(f'finished at step {self.i}' if self.done
                     else self._status_text())
 
+    ############################################################################
     def jump_to(self, target: int) -> None:
         ''' Go straight to a step, as the terminal's "jump N" does
 
@@ -318,6 +329,7 @@ class Player:
         else:
             self._print(f"'jump' needs a step in [1, {self._limit()}]")
 
+    ############################################################################
     def handle_terminal(self, line: str) -> None:
         ''' React to one typed line (a command followed by ENTER)
 
@@ -350,6 +362,7 @@ class Player:
         if self.done:
             self.scene.fig.canvas.stop_event_loop()
 
+    ############################################################################
     def _poll_terminal(self) -> None:
         ''' Timer callback: handle every line typed since the last poll'''
         while self._reader is not None and not self.done:
@@ -363,6 +376,7 @@ class Player:
             self.handle_terminal(line)
 
     # -- on-figure interface -------------------------------------------
+    ############################################################################
     def _make_ui(self) -> None:
         ''' Create the status line, key legend, cursor and help table'''
         fig = self.scene.fig
@@ -418,6 +432,7 @@ class Player:
             self._poll_timer = canvas.new_timer(interval=100)
             self._poll_timer.add_callback(self._poll_terminal)
 
+    ############################################################################
     def _redraw(self) -> None:
         ''' Render the current step and refresh the on-figure texts'''
         self.scene.render(self.frame_fn(self.i))
@@ -437,6 +452,7 @@ class Player:
         self._rescale()
         self.scene.fig.canvas.draw_idle()
 
+    ############################################################################
     def _sync_blink(self) -> None:
         ''' Run the cursor timer only while a jump number is being typed'''
         want = self._jumping and not self.done
@@ -446,6 +462,7 @@ class Player:
             self._timer.stop()
         self._blinking = want
 
+    ############################################################################
     def _blink(self) -> None:
         ''' Timer callback: toggle the visibility of the input cursor'''
         if not self._blinking:
@@ -454,6 +471,7 @@ class Player:
         self._cursor.set_visible(self._cursor_on)
         self.scene.fig.canvas.draw_idle()
 
+    ############################################################################
     def _rescale(self) -> None:
         ''' Scale the on-figure texts with the window and lay them out'''
         s = self.scene.scale
@@ -469,29 +487,35 @@ class Player:
         self._layout_footer()
         self._layout_help()
 
+    ############################################################################
     def _status_y(self) -> float:
         ''' Height of the status line, as a fraction of the figure (float)'''
         return self.scene.inches(self.scene.STATUS_IN)
 
+    ############################################################################
     def _footer_y(self) -> float:
         ''' Height of the key legend, as a fraction of the figure (float)'''
         return self.scene.inches(self.scene.FOOTER_IN)
 
+    ############################################################################
     def _counter_y(self) -> float:
         ''' Height of the corner counter, as a fraction of the figure'''
         return 1 - self.scene.inches(self.scene.COUNTER_IN)
 
+    ############################################################################
     def _renderer(self) -> Any:
         ''' Return a renderer for measuring text (Agg-based canvases)'''
         canvas = self.scene.fig.canvas
         return canvas.get_renderer() if hasattr(canvas, 'get_renderer') \
             else self.scene.fig._get_renderer()
 
+    ############################################################################
     def _fig_px(self) -> tuple[float, float]:
         ''' Figure size in display pixels (tuple of width and height)'''
         fig = self.scene.fig
         return fig.get_figwidth() * fig.dpi, fig.get_figheight() * fig.dpi
 
+    ############################################################################
     def _layout_status(self) -> None:
         ''' Center the status text; reserve room for the blinking cursor'''
         r = self._renderer()
@@ -510,6 +534,7 @@ class Player:
         self._cursor.set_visible(jumping and self._cursor_on)
         self._tail.set_visible(jumping)
 
+    ############################################################################
     def _layout_footer(self) -> None:
         ''' Place the key caps and their descriptions in one centered row'''
         fig, r = self.scene.fig, self._renderer()
@@ -531,6 +556,7 @@ class Player:
             cap.set_visible(not self.done)
             desc.set_visible(not self.done)
 
+    ############################################################################
     def _layout_help(self) -> None:
         ''' Center the two-column help table inside a box'''
         fig, r = self.scene.fig, self._renderer()
@@ -556,6 +582,7 @@ class Player:
                                   (h + 2 * pad) / fig_h)
 
     # -- event plumbing ------------------------------------------------
+    ############################################################################
     def _on_key(self, event: Any) -> None:
         ''' matplotlib key callback
 
@@ -567,6 +594,7 @@ class Player:
         if self.done:
             self.scene.fig.canvas.stop_event_loop()
 
+    ############################################################################
     def _on_close(self, _event: Any) -> None:
         ''' matplotlib close callback; treat closing the window as quit
 
@@ -579,6 +607,7 @@ class Player:
             self._poll_timer.stop()
         self._blinking = False
 
+    ############################################################################
     def _on_resize(self, _event: Any) -> None:
         ''' Keep the on-figure texts proportional after a resize
 
@@ -588,6 +617,7 @@ class Player:
         self._rescale()
 
     # -- running -------------------------------------------------------
+    ############################################################################
     def run(self, num_steps: float) -> int:
         ''' Animate steps 1..num_steps
 
@@ -606,6 +636,7 @@ class Player:
             return self._run_timed()
         return self._run_interactive()
 
+    ############################################################################
     def _run_timed(self) -> int:
         ''' Show each step for plot_delay seconds
 
@@ -627,6 +658,7 @@ class Player:
             plt.pause(self.plot_delay)
             self.i += 1
 
+    ############################################################################
     def _run_interactive(self) -> int:
         ''' Show the window and handle keys until the user finishes
 

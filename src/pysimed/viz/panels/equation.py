@@ -21,6 +21,7 @@ class EquationState(Protocol):
 class EquationPanel(Panel):
     ''' Shows X_k = a * X_{k-1} mod m, the same with values, then X_k / m'''
 
+    ############################################################################
     def draw(self, ax: Axes, state: EquationState) -> None:
         ''' Draw the recurrence and the normalization for the current step
 

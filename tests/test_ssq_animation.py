@@ -21,8 +21,8 @@ import pysimed.viz.player as pl
 from pysimed import ssq
 from pysimed.models._defaults import SimState
 from pysimed.models._helpers import DeferredBar, resolve_animation
-from pysimed.models._ssq_animation import (SsqRecorder, plot_rect,
-                                           queue_title)
+from pysimed.models._queue_common import (QueueRecorder, plot_rect,
+                                          queue_title)
 from pysimed.models._ssq_frame import SsqFrame
 from pysimed.viz.panels import QueuePanel, SkylinePanel
 from pysimed.viz.panels.queue import pround
@@ -120,7 +120,8 @@ def test_snapshots_describe_the_system(case: dict[str, Any]) -> None:
     accepted = [i + 1 for i, rej in enumerate(rejected) if not rej]
     for frame in frames:
         accepted_so_far = [j for j in accepted if j <= frame.num_arrivals]
-        assert list(frame.curr_system) == accepted_so_far[frame.num_departures:]
+        assert list(frame.curr_system) \
+            == accepted_so_far[frame.num_departures:]
         assert frame.next_to_enter == frame.num_arrivals + 1
         assert frame.num_started <= frame.num_arrivals
         assert 0 <= frame.progress <= 1
@@ -129,7 +130,8 @@ def test_snapshots_describe_the_system(case: dict[str, Any]) -> None:
             assert rejected[frame.new_dropped - 1]
             assert frame.new_dropped == frame.num_arrivals
         if frame.new_served:
-            assert frame.new_served == accepted_so_far[frame.num_departures - 1]
+            assert frame.new_served \
+                == accepted_so_far[frame.num_departures - 1]
 
 
 ################################################################################
@@ -196,7 +198,7 @@ class FakePlayer:
 
 
 ################################################################################
-def recorder_for(name: str) -> tuple[SsqRecorder, FakePlayer]:
+def recorder_for(name: str) -> tuple[QueueRecorder, FakePlayer]:
     ''' A recorder over one fixture case, with a fake player
 
     Parameters:
@@ -205,7 +207,7 @@ def recorder_for(name: str) -> tuple[SsqRecorder, FakePlayer]:
         the recorder and its player (tuple)
     '''
     case = next(c for c in CASES if c['name'] == name)
-    recorder = SsqRecorder(simulate(case), None)
+    recorder = QueueRecorder(simulate(case), None)
     recorder.player = FakePlayer()
     return recorder, recorder.player
 
@@ -265,7 +267,7 @@ def test_view_job_tells_what_is_known_of_a_job() -> None:
     ''' Capacity 1, arrivals every 1, service 2.5: jobs 2 and 3 are rejected'''
     case = dict(name='x', args={'maxArrivals': 5, 'maxInSystem': 1},
                 ia=[1.0], sv=[2.5])
-    recorder = SsqRecorder(simulate(case), None)
+    recorder = QueueRecorder(simulate(case), None)
     player = recorder.player = FakePlayer()
     player.i = 3                      # after arrivals 1, 2 (rejected) and 3
     recorder.view_job('3')
@@ -295,7 +297,7 @@ def test_view_job_tells_what_is_known_of_a_job() -> None:
 def test_view_job_notes_a_job_queued_but_not_started() -> None:
     ''' A job waiting in the queue has an arrival but no start yet'''
     case = dict(name='x', args={'maxArrivals': 5}, ia=[1.0], sv=[10.0])
-    recorder = SsqRecorder(simulate(case), None)
+    recorder = QueueRecorder(simulate(case), None)
     player = recorder.player = FakePlayer(i=3)
     recorder.view_job('3')
     assert player.said[-1] == '\t • (job queued but not started)'
@@ -397,8 +399,11 @@ def test_plot_regions_follow_rs_stacking() -> None:
 
 
 ################################################################################
-def draw(frame: SsqFrame, *, show: tuple[bool, bool, bool] = (True, True, True),
-         max_events: int = 15) -> Scene:
+def draw(frame:      SsqFrame,
+         *,
+         show:       tuple[bool, bool, bool] = (True, True, True),
+         max_events: int = 15
+        ) -> Scene:
     ''' Render one snapshot on both panels
 
     Parameters:
@@ -668,7 +673,7 @@ def test_the_queue_spacing_does_not_change_when_a_power_of_ten_arrives(
 
 ################################################################################
 @pytest.mark.parametrize('job', [2, 96, 9944, 99999])
-def test_the_finished_job_clears_the_server_and_the_arrow_tip(job: int) -> None:
+def test_the_finished_job_clears_the_server_and_arrow_tip(job: int) -> None:
     ''' The box sits just right of the server, and the departure arrow's head
     shows beyond it, whatever the digits of the number'''
     from pysimed.viz.panels.queue import (EXIT_GAP, OUT_END, OUT_START,
@@ -759,7 +764,7 @@ def test_the_room_above_the_clock_equals_the_room_below_the_count() -> None:
 def test_the_skyline_margins_left_and_right_are_equal(max_time: float) -> None:
     ''' White space from the window's left edge to the left of the vertical
     axis's numbers equals that from where the curves stop to the right edge'''
-    from pysimed.models._ssq_animation import CANVAS
+    from pysimed.models._queue_common import CANVAS
     case = dict(name='x', args={'maxTime': max_time}, ia=[0.9, 1.3, 0.4],
                 sv=[0.8, 1.1, 0.5])
     frames, _ = collect(simulate(case))
@@ -785,7 +790,7 @@ def test_the_skyline_margins_left_and_right_are_equal(max_time: float) -> None:
 def test_no_time_tick_is_drawn_left_of_the_axis_line() -> None:
     ''' A pretty() tick (such as 42 when the times begin at 44.9) left of
     where the horizontal axis line begins must not be drawn, alone'''
-    from pysimed.models._ssq_animation import CANVAS
+    from pysimed.models._queue_common import CANVAS
     case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
                 sv=[0.8, 1.1, 0.5])
     frames, _ = collect(simulate(case))
@@ -810,7 +815,7 @@ def test_the_time_axis_has_no_line_left_of_zero() -> None:
     ''' While the times begin at 0 the axis line begins at 0; once they have
     shifted (0 is gone) it begins at the vertical axis, left of the first time
     '''
-    from pysimed.models._ssq_animation import CANVAS
+    from pysimed.models._queue_common import CANVAS
     case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
                 sv=[0.8, 1.1, 0.5])
     frames, _ = collect(simulate(case))
@@ -832,7 +837,7 @@ def test_the_time_axis_has_no_line_left_of_zero() -> None:
 def test_no_axis_line_left_of_zero_while_zero_is_still_shown() -> None:
     ''' Even when the times have begun to shift (0 is a little left of the
     first time, not yet gone), the line begins at 0 whenever 0 is drawn'''
-    from pysimed.models._ssq_animation import CANVAS
+    from pysimed.models._queue_common import CANVAS
     case = dict(name='x', args={'maxTime': 400}, ia=[0.9, 1.3, 0.4],
                 sv=[0.8, 1.1, 0.5])
     frames, _ = collect(simulate(case))

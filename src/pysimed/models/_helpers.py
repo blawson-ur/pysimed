@@ -148,11 +148,13 @@ class DeferredBar:
         make: makes the real progress bar when it is needed
     '''
 
+    ############################################################################
     def __init__(self, make: Callable[[], Any]) -> None:
         self._make: Callable[[], Any] = make
         self._bar:  Any = None
         self._n:    int = 0
 
+    ############################################################################
     def update(self, n: int) -> None:
         ''' Count n more units of progress
 
@@ -163,12 +165,14 @@ class DeferredBar:
         if self._bar is not None:
             self._bar.update(n)
 
+    ############################################################################
     def start(self) -> None:
         ''' Show the bar, at the progress made so far'''
         if self._bar is None:
             self._bar = self._make()
             self._bar.update(self._n)
 
+    ############################################################################
     def close(self) -> None:
         ''' Finish the bar if it was shown'''
         if self._bar is not None:

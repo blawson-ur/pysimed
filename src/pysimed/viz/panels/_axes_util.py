@@ -186,7 +186,8 @@ def place_mapping_text(ax:     Axes,
             return False                        # the horizontal line does
         return not (left - gap <= x <= right + gap and low - pad <= u)
 
-    candidates = [((lo + hi) / 2 - w / 2, top), ((lo + hi) / 2 - w / 2, bottom),
+    middle = (lo + hi) / 2 - w / 2
+    candidates = [(middle, top), (middle, bottom),
                   (x + 2 * gap, bottom), (x - 2 * gap - w, bottom)]
     for row in (bottom, top):
         candidates += [(left, row) for left in np.linspace(lo, hi - w, 25)]

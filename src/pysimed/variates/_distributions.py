@@ -26,6 +26,7 @@ class Distribution:
     title: str
 
 
+################################################################################
 def fmt(value: float) -> str:
     ''' Format a parameter for a title, as R's round(x, 3) would print it
 
@@ -37,6 +38,7 @@ def fmt(value: float) -> str:
     return f'{round(float(value), 3):g}'
 
 
+################################################################################
 def norm_distribution(mean: float, sd: float) -> Distribution:
     ''' The normal distribution, via scipy.stats
 

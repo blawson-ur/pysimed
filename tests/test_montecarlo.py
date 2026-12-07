@@ -46,9 +46,12 @@ def test_seeds_current_none_and_integer(simulate: Any) -> None:
     set_seed(5)
     assert simulate(300, showProgress=False) == a            # the default
     assert simulate(300, showProgress=False) == b
-    assert simulate(300, seed=CURRENT_STATE, showProgress=False) != a
-    assert (simulate(300, seed=None, showProgress=False)
-            != simulate(300, seed=None, showProgress=False))
+    # (craps returns a proportion, so two runs may agree by chance: use five)
+    runs = [simulate(300, seed=CURRENT_STATE, showProgress=False)
+            for _ in range(5)]
+    assert any(r != a for r in runs)
+    runs = [simulate(300, seed=None, showProgress=False) for _ in range(5)]
+    assert any(r != runs[0] for r in runs)
 
 
 ################################################################################

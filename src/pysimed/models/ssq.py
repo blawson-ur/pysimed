@@ -41,6 +41,7 @@ def _get_next_event_type(calendar: dict[CalendarEnum,
 
 ################################################################################
 # type-hint note:             Callable[[SimState], float]: one SimState arg, float return
+################################################################################
 def _simulate(ia_fcn:         Callable[[SimState], float],
               svc_fcn:        Callable[[SimState], float],
               max_time:       float,
@@ -825,10 +826,12 @@ def ssq(maxArrivals:           float = math.inf,
 
     show_bar = showProgress and interactive()
     if anim.animate:
-        from pysimed.models._ssq_animation import animate_ssq, queue_title
+        from pysimed.models._queue_common import queue_title
+        from pysimed.models._ssq_animation import animate_ssq
         last_only = anim.plot_delay == 0      # then R shows the bar as usual
         bar = make_bar() if show_bar and last_only else None
-        deferred = DeferredBar(make_bar) if show_bar and not last_only else None
+        deferred = DeferredBar(make_bar) if show_bar and not last_only \
+            else None
         simulation = _simulate(ia_fcn, svc_fcn, max_time, max_arrivals,
                                max_departures, max_in_system,
                                bar if last_only else deferred,
@@ -870,8 +873,11 @@ def ssq(maxArrivals:           float = math.inf,
     if save_flags['saveWaitTimes']:         wanted.append('waitTimes')
     if save_flags['saveSojournTimes']:      wanted.append('sojournTimes')
 
-    if save_flags['saveNumInSystem']:  wanted += ['numInSystemT', 'numInSystemN']
-    if save_flags['saveNumInQueue']:   wanted += ['numInQueueT', 'numInQueueN']
-    if save_flags['saveServerStatus']: wanted += ['serverStatusT', 'serverStatusN']
+    if save_flags['saveNumInSystem']:
+        wanted += ['numInSystemT', 'numInSystemN']
+    if save_flags['saveNumInQueue']:
+        wanted += ['numInQueueT', 'numInQueueN']
+    if save_flags['saveServerStatus']:
+        wanted += ['serverStatusT', 'serverStatusN']
 
     return {key: sim_results[key] for key in wanted}

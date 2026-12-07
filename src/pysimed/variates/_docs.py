@@ -40,6 +40,7 @@ SHARED_PARAMS: list[tuple[str, str]] = [
 ]
 
 
+################################################################################
 def shared_lines(pxf: str, indent: int = 8) -> str:
     ''' Format the shared Parameters entries, wrapped at 79 columns
 
@@ -60,6 +61,7 @@ def shared_lines(pxf: str, indent: int = 8) -> str:
     return '\n'.join(out)
 
 
+################################################################################
 def example_lines(name:     str,
                   arglong:  str,
                   argshort: str,

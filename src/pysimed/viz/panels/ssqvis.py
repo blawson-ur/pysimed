@@ -35,6 +35,7 @@ CAL_W, CAL_H = CALENDAR_PLOT[1] - CALENDAR_PLOT[0], \
     CALENDAR_PLOT[3] - CALENDAR_PLOT[2]
 
 
+################################################################################
 def _add(region: tuple[float, float, float, float],
          shift:  tuple[float, float, float, float]
         ) -> tuple[float, float, float, float]:
@@ -83,7 +84,8 @@ HEADER_COLOR = '#838B8B'           # lightsteelblue4
 TABLE_HEAD = '#D3D3D3'             # lightgrey
 
 # a region's text size, as R's: a "size" of n is worth 0.66 n points on the 5.5
-# inch window R opens; the default font here is wider than R's, so a little less
+# inch window R opens; the default font here is wider than R's, so a little
+# less
 POINTS_PER_SIZE = 0.55
 SERVER_HALF = 19.8     # half the server's width, in the queue's local units
 ARRIVAL_MID = 14      # the arrival box's half-width and middle, in local units
@@ -122,6 +124,7 @@ STRETCH: tuple[tuple[float, float, float], ...] = (
     (135, 190, 1.16), (190, 200, 1.0))
 
 
+################################################################################
 def stretch(y: float) -> float:
     ''' R's y on the canvas, with the panes stretched
 
@@ -146,20 +149,24 @@ class Region:
         dims: (xmin, xmax, ymin, ymax) of the region on the canvas
     '''
 
+    ############################################################################
     def __init__(self, dims: tuple[float, float, float, float]) -> None:
         self.x0, self.x1, y0, y1 = dims
         self.y0, self.y1 = stretch(y0), stretch(y1)
         self.sx = (self.x1 - self.x0) / 200
         self.sy = (self.y1 - self.y0) / 200
 
+    ############################################################################
     def x(self, lx: float) -> float:
         ''' Canvas x of a local x'''
         return self.x0 + lx * self.sx
 
+    ############################################################################
     def y(self, ly: float) -> float:
         ''' Canvas y of a local y'''
         return self.y0 + ly * self.sy
 
+    ############################################################################
     def plot(self,
              xlim: tuple[float, float],
              ylim: tuple[float, float]
@@ -194,6 +201,7 @@ class SsqvisPanel(Panel):
     ylim:   tuple[float, float] | None = (0, Y_TOTAL)
     border: bool = False
 
+    ############################################################################
     def __init__(self,
                  rect:       tuple[float, float, float, float],
                  *,
@@ -361,6 +369,7 @@ class SsqvisPanel(Panel):
         self._stats(ax, state)
 
     # -- the top pane --------------------------------------------------------
+    ############################################################################
     def _top(self, ax: Axes, f: Any) -> None:
         ''' The chyron, the calendar, the inversion plot and the timeline
 
@@ -668,6 +677,7 @@ class SsqvisPanel(Panel):
                 fontsize=0.825 * 12 * self.font_scale * 0.7)
 
     # -- the queue -----------------------------------------------------------
+    ############################################################################
     @staticmethod
     def _job_half_width(job: int) -> float:
         ''' Half the width of a job's box (R's 6, or 2 per digit, as measured
@@ -680,6 +690,7 @@ class SsqvisPanel(Panel):
         '''
         return max(6.4, 2 * len(str(job)))
 
+    ############################################################################
     def _job(self,
              ax:   Axes,
              reg:  Region,
@@ -700,6 +711,7 @@ class SsqvisPanel(Panel):
                   color='white', bg=JOB_COLOR, size=10 * BIG * 1.15,
                   va='center_baseline')
 
+    ############################################################################
     def _queue(self, ax: Axes, q: Any, x_up: float) -> None:
         ''' The queue, the server and the progress bar
 
@@ -806,6 +818,7 @@ class SsqvisPanel(Panel):
         self._arrow(ax, up, 100, 0, 100, 150, x=x_up)
 
     # -- the skyline's card and the statistics tables -------------------------
+    ############################################################################
     def _skyline_card(self, ax: Axes) -> None:
         ''' The white card behind the skyline
 

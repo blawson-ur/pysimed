@@ -21,7 +21,7 @@ import pysimed.viz.player as pl
 from pysimed import msq
 from pysimed.models._defaults import SimState
 from pysimed.models._msq_frame import MsqFrame
-from pysimed.models._ssq_animation import SsqRecorder, plot_rect, queue_title
+from pysimed.models._queue_common import QueueRecorder, plot_rect, queue_title
 from pysimed.viz.panels import MsqQueuePanel, SkylinePanel
 from pysimed.viz.panels.queue import pround
 from pysimed.viz.scene import Scene
@@ -151,7 +151,8 @@ def test_snapshots_describe_the_system(case: dict[str, Any]) -> None:
         # the jobs in service are the earliest in the system, and every
         # server that is busy has a job
         assert sum(frame.server_busy) == min(n, servers) == len(in_service)
-        assert sorted(in_service) == sorted(frame.curr_system[:len(in_service)])
+        assert sorted(in_service) \
+            == sorted(frame.curr_system[:len(in_service)])
         assert all(not rejected[j - 1] for j in frame.curr_system)
         if frame.new_dropped:
             assert rejected[frame.new_dropped - 1]
@@ -217,7 +218,7 @@ class FakePlayer:
 
 ################################################################################
 def recorder_for(case: dict[str, Any], i: int = 1
-                ) -> tuple[SsqRecorder, FakePlayer]:
+                ) -> tuple[QueueRecorder, FakePlayer]:
     ''' A recorder over one case, with a fake player
 
     Parameters:
@@ -226,7 +227,7 @@ def recorder_for(case: dict[str, Any], i: int = 1
     Returns:
         the recorder and its player (tuple)
     '''
-    recorder = SsqRecorder(simulate(case), None)
+    recorder = QueueRecorder(simulate(case), None)
     recorder.player = FakePlayer(i)
     return recorder, recorder.player
 
@@ -269,8 +270,11 @@ def test_the_queue_title_has_the_number_of_servers() -> None:
 
 
 ################################################################################
-def draw(frame: MsqFrame, *, show: tuple[bool, bool, bool] = (True, True, True),
-         max_events: int = 15) -> Scene:
+def draw(frame:      MsqFrame,
+         *,
+         show:       tuple[bool, bool, bool] = (True, True, True),
+         max_events: int = 15
+        ) -> Scene:
     ''' Render one snapshot on both panels
 
     Parameters:

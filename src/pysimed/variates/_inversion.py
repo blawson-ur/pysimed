@@ -17,6 +17,7 @@ from pysimed.variates._show import parse_show
 class _Draw:
     ''' Marker for "no u given": one uniform is drawn, as R's runif(1)'''
 
+    ############################################################################
     def __repr__(self) -> str:
         ''' Describe the default in help() output (str)'''
         return 'one uniform(0,1) draw'
@@ -25,6 +26,7 @@ class _Draw:
 DRAW: _Draw = _Draw()
 
 
+################################################################################
 def resolve_u(u: Any) -> Any:
     ''' Replace the DRAW marker with one U(0,1) value from the package RNG
 
@@ -73,6 +75,7 @@ class InversionResult(list):
         ax_ecdf: the ecdf Axes (None if not shown)
     '''
 
+    ############################################################################
     def __init__(self,
                  values:  Sequence[float],
                  scene:   Any = None,
@@ -84,6 +87,7 @@ class InversionResult(list):
         self.scene = scene
         self.ax_cdf, self.ax_pdf, self.ax_ecdf = ax_cdf, ax_pdf, ax_ecdf
 
+    ############################################################################
     @property
     def fig(self) -> Any:
         ''' The matplotlib Figure, or None if nothing was plotted'''

@@ -76,6 +76,7 @@ class Process:
         is_arrival: True for the interarrival process, False for service
     '''
 
+    ############################################################################
     def __init__(self, kind: str, is_arrival: bool) -> None:
         self.kind:       str = kind
         self.is_arrival: bool = is_arrival
@@ -87,6 +88,7 @@ class Process:
             self.high: float = 2.0 if is_arrival else 1.8
             self.title = f'Unif (a = 0, b = {round(self.high, 3):g})'
 
+    ############################################################################
     def draw(self) -> tuple[float, float]:
         ''' Generate one U(0,1) and its inversion
 
@@ -101,6 +103,7 @@ class Process:
                          asDict=True)
         return float(both['u']), float(both['x'])        # type: ignore
 
+    ############################################################################
     def quantile(self, p: Any) -> Any:
         ''' The quantile function
 
@@ -147,6 +150,7 @@ class VisSimulation:
         building:       whether to build frames (False: only the last)
     '''
 
+    ############################################################################
     def __init__(self,
                  ia:             Process,
                  svc:            Process,
@@ -165,7 +169,7 @@ class VisSimulation:
         self.building = building
         self.skip_to = 0                     # arrival to resume frames at
         self.quit = False
-        self.jump_next = 0                   # the arrival the next frame starts
+        self.jump_next = 0                   # arrival the next frame starts
 
         # R's per-job vectors, one entry per job (index 0 is job 1)
         self.arr_times:   list[float] = []
@@ -208,6 +212,7 @@ class VisSimulation:
         self.end_of_sim = False
 
     # -- the screen ----------------------------------------------------------
+    ############################################################################
     def snapshot(self) -> VisFrame:
         ''' A copy of the window as it is
 
@@ -228,6 +233,7 @@ class VisSimulation:
         self.jump_next = 0
         return frame
 
+    ############################################################################
     def pause(self) -> Generator[VisFrame, 'str | None', None]:
         ''' R's PauseCurrPlot: show the window and wait for the user
 
@@ -245,6 +251,7 @@ class VisSimulation:
             self.skip_to = int(command[5:])
             self.building = False
 
+    ############################################################################
     def progress(self) -> float:
         ''' R's getCurrProgress
 
@@ -255,6 +262,7 @@ class VisSimulation:
                             self.num_arrivals / self.max_arrivals,
                             self.t / self.max_time))
 
+    ############################################################################
     def count_progress(self) -> None:
         ''' Count the run's progress into the progress bar'''
         if self.bar is not None:
@@ -264,6 +272,7 @@ class VisSimulation:
                 self.shown = now
 
     # -- states drawn from the simulation -------------------------------------
+    ############################################################################
     def current_queue(self) -> QueueVals:
         ''' R's drawCurrQueue values, from the simulation's state
 
@@ -280,6 +289,7 @@ class VisSimulation:
         return QueueVals(self.t, tuple(self.ids), nxt, self.id_just_served,
                          self.progress(), iar, arr, svc, cmp)
 
+    ############################################################################
     def tps(self, series: list[int]) -> tuple[float, float, float]:
         ''' R's GetTPSAvg: the latest value, the time average and the
         time-weighted standard deviation
@@ -297,6 +307,7 @@ class VisSimulation:
         return series[-1], meanTPS(self.times[:n], series[:n]), \
             0.0 if math.isnan(sd) else sd
 
+    ############################################################################
     def current_stats(self) -> Stats:
         ''' R's drawCurrStatsTable values
 
@@ -311,6 +322,7 @@ class VisSimulation:
                      mean_sd(self.wait_times[:k]),
                      mean_sd(self.service_times[:k]), mean_sd(sojourn))
 
+    ############################################################################
     def draw_queue_skyline_stats(self,
                                  force:      bool = False,
                                  end_of_sim: bool = False
@@ -350,7 +362,8 @@ class VisSimulation:
         self.scr = dataclasses.replace(self.scr, queue=self.qv, stats=stats,
                                        stats_changed=changed)
 
-    # -- drawing the steps -----------------------------------------------------
+    # -- drawing the steps ---------------------------------------------------
+    ############################################################################
     def set(self, **changes: Any) -> None:
         ''' Change what the top pane shows
 
@@ -359,10 +372,12 @@ class VisSimulation:
         '''
         self.scr = dataclasses.replace(self.scr, **changes)
 
+    ############################################################################
     def draw_queue(self) -> None:
         ''' R's DrawCurrQueue: redraw the queue picture from its values'''
         self.set(queue=self.qv)
 
+    ############################################################################
     def inversion_process(self,
                           process:     int,
                           is_arrival:  bool,
@@ -491,6 +506,7 @@ class VisSimulation:
                                                   inversion_line=False),
                      calendar=Calendar(arr1, cmp1, (False, True)))
 
+    ############################################################################
     def generate(self,
                  process:    int,
                  is_arrival: bool,
@@ -520,6 +536,7 @@ class VisSimulation:
                 0 if process == 0 else cmp, u, x)
         return x
 
+    ############################################################################
     def service_impossible(self) -> Generator[VisFrame, 'str | None', None]:
         ''' R's DrawServiceAsImpossible: process 5, the server goes idle and
         its completion leaves the calendar'''
@@ -556,6 +573,7 @@ class VisSimulation:
                                        (True, False)))
         yield from self.pause()
 
+    ############################################################################
     def arrival_impossible(self) -> Generator[VisFrame, 'str | None', None]:
         ''' R's DrawArrivalAsImpossible: process 6, no more arrivals are
         allowed, so the next arrival leaves the calendar'''
@@ -585,7 +603,8 @@ class VisSimulation:
         self.set(chyron='Progressing Simulation : Awaiting Next Service')
         yield from self.pause()
 
-    # -- the simulation --------------------------------------------------------
+    # -- the simulation ------------------------------------------------------
+    ############################################################################
     def set_system_state(self, time: float, num_in_system: int) -> None:
         ''' R's SetSystemState
 
@@ -598,6 +617,7 @@ class VisSimulation:
         self.nums_que.append(max(0, num_in_system - 1))
         self.nums_svr.append(min(1, num_in_system))
 
+    ############################################################################
     def set_server_state(self, time: float, num_in_service: int) -> None:
         ''' R's SetServerState
 
@@ -608,6 +628,7 @@ class VisSimulation:
         self.times_server.append(time)
         self.nums_server.append(num_in_service)
 
+    ############################################################################
     def next_event(self) -> tuple[str, float]:
         ''' R's getNextEvent
 
@@ -621,6 +642,7 @@ class VisSimulation:
             best, kind = self.svr_cal_time, 's'
         return kind, best
 
+    ############################################################################
     def run(self) -> Simulation:
         ''' Run the simulation, pausing as R's animation does
 
@@ -693,6 +715,7 @@ class VisSimulation:
 
         return (yield from self.finish(meanTPS))
 
+    ############################################################################
     def arrival_event_start(self) -> None:
         ''' The bookkeeping of an arrival (before its steps)'''
         self.num_arrivals += 1
@@ -705,6 +728,7 @@ class VisSimulation:
         self.ids.append(self.num_arrivals)
         self.set_system_state(self.t, self.num_in_system)
 
+    ############################################################################
     def arrival(self, _quitting: bool) -> Generator[VisFrame,
                                                      'str | None', None]:
         ''' Process an arrival (R's event type 'a'), after its bookkeeping'''
@@ -740,6 +764,7 @@ class VisSimulation:
                 return
             self.cur_ia = math.inf
 
+    ############################################################################
     def departure(self) -> Generator[VisFrame, 'str | None', None]:
         ''' Process a departure (R's event type 's')'''
         self.num_departures += 1
@@ -765,6 +790,7 @@ class VisSimulation:
                 return
             self.cur_svc = math.inf
 
+    ############################################################################
     def finish(self, mean_tps: Any) -> Simulation:
         ''' The end of the run: the final window, the statistics
 
@@ -790,6 +816,7 @@ class VisSimulation:
         yield self.snapshot()
         return self.results(mean_tps)
 
+    ############################################################################
     def results(self, mean_tps: Any) -> dict[str, Any]:
         ''' R's ssqvis results
 

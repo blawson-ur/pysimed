@@ -11,6 +11,7 @@ class _CurrentState:
     system (seed = None) nor set to a given integer seed.
     '''
 
+    ############################################################################
     def __repr__(self) -> str:
         ''' Name the default in help() output (str)'''
         return 'CURRENT_STATE'

@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from pysimed.models._ssq_animation import SsqRecorder
+from pysimed.models._queue_common import QueueRecorder
 from pysimed.models._ssqvis_frame import VisFrame
 from pysimed.models._ssqvis_sim import Simulation
 from pysimed.viz.panels.ssqvis import Y_TOTAL, stretch
@@ -45,7 +45,7 @@ def canvas_rect(region: tuple[float, float, float, float]
 
 
 ################################################################################
-class VisRecorder(SsqRecorder):
+class VisRecorder(QueueRecorder):
     ''' Pulls frames from a running ssqvis simulation and remembers them
 
     The simulation builds frames only while the user steps; asking for the
@@ -58,6 +58,7 @@ class VisRecorder(SsqRecorder):
                     None
     '''
 
+    ############################################################################
     def __init__(self, simulation: Any, bar: Any) -> None:
         super().__init__(simulation, bar)
         self.frames: list[Any] = []

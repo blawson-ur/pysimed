@@ -20,6 +20,7 @@ class HistPdfPanel(Panel):
     xlim: tuple[float, float] | None = None
     ylim: tuple[float, float] | None = None
 
+    ############################################################################
     def draw(self, ax: Axes, state: Any) -> None:
         ''' Draw the histogram (if any variates) and the pdf curve
 

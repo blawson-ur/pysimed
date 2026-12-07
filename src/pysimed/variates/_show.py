@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from numbers import Integral
 
 
+################################################################################
 def parse_show(show_bools: Sequence[bool],
                show:       int | Sequence[int] | None
               ) -> list[bool]:

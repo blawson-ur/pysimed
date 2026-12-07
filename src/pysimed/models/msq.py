@@ -954,7 +954,7 @@ def msq(maxArrivals:           float = math.inf,
 
     if anim.animate:
         from pysimed.models._msq_animation import animate_msq
-        from pysimed.models._ssq_animation import queue_title
+        from pysimed.models._queue_common import queue_title
         last_only = anim.plot_delay == 0      # then R shows the bar as usual
         bar = make_bar() if show_bar and last_only else None
         deferred = DeferredBar(make_bar) if show_bar and not last_only \

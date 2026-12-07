@@ -419,7 +419,7 @@ def test_progress_bars_follow_r_while_animating(monkeypatch: Any) -> None:
     the bar is shown as usual, and asking for none shows none'''
     import sys
 
-    import pysimed.models.ssq     # noqa: F401  (the modules, not the functions)
+    import pysimed.models.ssq     # noqa: F401  (modules, not functions)
     import pysimed.models.ssqvis  # noqa: F401
     made: list[int] = []
     for name in ('pysimed.models.ssq', 'pysimed.models.ssqvis'):

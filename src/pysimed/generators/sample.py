@@ -43,8 +43,8 @@ def _population(x: Any) -> list[Any]:
             raise TypeError("'x' must be a one-dimensional array")
         return list(x)
     raise TypeError("'x' must be a positive integer or a sequence (list, "
-                    'tuple, range, array or dict) of one or more elements from '
-                    f'which to choose, not {type(x).__name__}')
+                    'tuple, range, array or dict) of one or more elements '
+                    f'from which to choose, not {type(x).__name__}')
 
 
 ################################################################################

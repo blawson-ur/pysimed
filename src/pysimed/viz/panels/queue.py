@@ -12,7 +12,7 @@ from pysimed.viz.panels.base import Panel
 
 # colors, as in R's simcolors
 JOB_COLOR:     str = '#383838'       # grey22: jobs in the queue and server
-DROPPED_COLOR: str = 'red'           # a job rejected because the system is full
+DROPPED_COLOR: str = 'red'           # a job rejected: the system is full
 BUSY_SERVER:   str = '#7FFF00'       # chartreuse
 IDLE_SERVER:   str = 'red'
 PROGRESS_BACK: str = '#A9A9A9'       # darkgrey

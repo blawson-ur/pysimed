@@ -18,6 +18,7 @@ MAX_M: int = 1000         # m must be less than this: the whole period is found
 MAX_STEPS: int = 10000    # most steps (ten times the longest possible cycle)
 
 
+################################################################################
 def _lehmer_period(a:    int,
                    m:    int,
                    seed: int
@@ -92,6 +93,7 @@ class LehmerState:
     newest_color: str
 
 
+################################################################################
 def _lehmer_state(i:           int,
                   a:           int,
                   m:           int,
@@ -127,6 +129,7 @@ def _lehmer_state(i:           int,
                        seed_color if is_seed else other_color)
 
 
+################################################################################
 def lehmer(a:         int = 13,
            m:         int = 31,
            seed:      int = 1,
@@ -217,6 +220,8 @@ def lehmer(a:         int = 13,
     print(f'Period found to be {period}')
     if seed_idx is None:
         print('Warning: initial seed not in resulting period')
+    if 0 in cycle:
+        print('Warning: degrades to zero')
 
     # generation order: the seed is not the first number generated
     plotted = cycle[1:] + cycle[:1] if period >= 2 else list(cycle)

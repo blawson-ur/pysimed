@@ -28,6 +28,7 @@ class Panel:
     ylim:   tuple[float, float] | None = (0, 200)
     border: bool = True
 
+    ############################################################################
     def __init__(self,
                  rect:   tuple[float, float, float, float] | None = None,
                  *,
@@ -41,6 +42,7 @@ class Panel:
             self.border = border
         self.theme: Theme = theme
 
+    ############################################################################
     def draw(self, ax: Axes, state: Any) -> None:
         ''' Draw this panel for one state
 

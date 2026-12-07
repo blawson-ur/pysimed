@@ -37,7 +37,7 @@ Where the Python port differs from the R code, and why.
   by `maxTime`, R's `numInSystemN` comes up one entry short of `numInSystemT`
   (a lazily evaluated argument, as in `msq`); the port keeps them equal.
 - `msq`: R's per-server status series (`serverStatusT`/`N`) begin with a
-  duplicate (0, 0) point; the port has one. For a run ended by `maxTime`, R's
+  duplicate (0, 0) point; the port has a single one. For a run ended by `maxTime`, R's
   `numInSystemN` and `numInQueueN` come out one entry shorter than their times
   (it reads `numsInSys[timesPos]` after incrementing `timesPos`, getting `NA`,
   which is dropped); the port keeps each series as long as its times (the
@@ -261,7 +261,7 @@ Where the Python port differs from the R code, and why.
 - The window is larger than R's (5.5 by 6 inches): the picture is 7.5 by 6.8
   inches, shown 1.1 times larger, with a strip below it for the status line
   and key legend. The width gives long job numbers room, and the height keeps
-  R's proportions (`WIDTH`, `HEIGHT` and `ZOOM` in `_ssq_animation.py`).
+  R's proportions (`WIDTH`, `HEIGHT` and `ZOOM` in `_queue_common.py`).
 - The server shows the completion time as well as the service time (`s_i`
   above the job in service and `c_i` below it, as in `ssqvis`), and is taller
   (half-height 40, R's is 30) and wider (its left end stays beside the queue,
@@ -384,3 +384,27 @@ Where the Python port differs from the R code, and why.
   `base::sample(1:6, 1)`, so a seed gives R's numbers. `galileo` returns a
   list of 18 floats with `nan` for the two impossible sums, as R's `NA`.
 
+
+## `iNHPP`
+- `intensityFcn` is a table of two columns given as a dict of two lists, a
+  list of `(time, rate)` pairs, an array with two columns, or a DataFrame
+  (anything with `to_numpy`; pandas is not a dependency). R takes a
+  `data.frame`. The default is the dict `dict(x=(0, 2, 4, 6), y=(0, 2, 2, 0))`.
+- `respectLayout` and `restorePar` (R's `par` plumbing) are replaced by `axes`,
+  as in the `i*` functions; `...` is replaced by Python's own refusal of an
+  unknown argument (a `TypeError`, where R stops with "Unknown argument").
+- New `showProgress` (default `True`): a progress bar over the realizations
+  when `plot=False` and `numRealizations` is more than 5 (R has none).
+- The Exp(1) variates come from stream 0, R's stream 1 (the streams are
+  0-based here). Under `BENCHMARK=TRUE` the event times equal R's.
+- The result is a list (of times, or of such lists) that also has the
+  attributes `fig`, `ax_if`, `ax_inversion` and `ax_realization`
+  (`NhppResult`), as the `i*` functions' `InversionResult` does.
+- `maxInvPlotted` must be at least 3 (as in the `i*` functions); R's check is
+  "greater than 2", the same.
+- The subtitle's size shrinks so that the longest one fits the window; R's
+  has a fixed size (smaller only with three plots).
+- The message about a long run (more than 500 steps) goes to standard error
+  through `print`; `plotDelay > 5` warns through `warnings`.
+- The header is drawn by the window (as for the `i*` functions), and changes
+  with the step.

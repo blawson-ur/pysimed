@@ -44,6 +44,7 @@ class BaseScene:
     FOOTER_IN:  float = 0.15
     COUNTER_IN: float = 0.04
 
+    ############################################################################
     def __init__(self,
                  panels:    Sequence[Panel],
                  figsize:   tuple[float, float],
@@ -62,6 +63,7 @@ class BaseScene:
         self._resizing: bool = False
         self._axes:     list[Axes] = []
 
+    ############################################################################
     def _connect(self) -> None:
         ''' Hook up window-size handling once the subclass has its axes'''
         if self.managed:
@@ -70,6 +72,7 @@ class BaseScene:
             self._layout()
 
     # -- sizing --------------------------------------------------------
+    ############################################################################
     @property
     def scale(self) -> float:
         ''' Current window size relative to figsize (float)'''
@@ -79,6 +82,7 @@ class BaseScene:
         bw, bh = self.base_size
         return min(fw / bw, fh / bh)
 
+    ############################################################################
     def inches(self, value: float) -> float:
         ''' A length in the figure's design inches, as a fraction of its height
 
@@ -92,23 +96,28 @@ class BaseScene:
         '''
         return value * self.scale / self.fig.get_figheight()
 
+    ############################################################################
     @property
     def axes(self) -> list[Axes]:
         ''' The panels' Axes, in panel order (list of Axes)'''
         return list(self._axes)
 
+    ############################################################################
     def _layout(self) -> None:
         ''' Position the axes for the current window (subclass hook)'''
         raise NotImplementedError
 
+    ############################################################################
     def _scalable_texts(self) -> list[Text]:
         ''' Text artists that live outside any axes (subclass hook)'''
         return []
 
+    ############################################################################
     def _scalable_axes(self) -> list[Axes]:
         ''' Axes whose contents are scaled with the window'''
         return list(self._axes)
 
+    ############################################################################
     def _scale_text(self) -> None:
         ''' Scale fonts, markers and line widths to the current window'''
         if not self.managed:
@@ -137,6 +146,7 @@ class BaseScene:
                     base = a._pysimed_base = a.get_linewidth()
                 a.set_linewidth(base * s)
 
+    ############################################################################
     @staticmethod
     def _scale_font(t: Text, s: float) -> None:
         ''' Scale one text artist from its remembered base size
@@ -150,6 +160,7 @@ class BaseScene:
             base = t._pysimed_base_size = t.get_fontsize()
         t.set_fontsize(base * s)
 
+    ############################################################################
     def _set_min_window_size(self) -> None:
         ''' Ask the GUI toolkit for a minimum window size (best effort)'''
         try:
@@ -164,6 +175,7 @@ class BaseScene:
         except Exception:
             pass
 
+    ############################################################################
     def _on_resize(self, _event: Event) -> None:
         ''' Re-layout after a window resize, enforcing the minimum size
 
@@ -186,6 +198,7 @@ class BaseScene:
         self.fig.canvas.draw_idle()
 
     # -- drawing -------------------------------------------------------
+    ############################################################################
     def set_title(self, text: str) -> None:
         ''' Set or replace the figure title (subclass hook)
 
@@ -194,6 +207,7 @@ class BaseScene:
         '''
         raise NotImplementedError
 
+    ############################################################################
     def render(self, state: Any) -> None:
         ''' Redraw every panel for one state
 
@@ -211,6 +225,7 @@ class BaseScene:
         self._scale_text()
         self.fig.canvas.draw_idle()
 
+    ############################################################################
     def is_open(self) -> bool:
         ''' Report whether the window is still open
 
@@ -219,6 +234,7 @@ class BaseScene:
         '''
         return plt.fignum_exists(self.fig.number)
 
+    ############################################################################
     def close(self) -> None:
         ''' Close the window'''
         plt.close(self.fig)
@@ -240,6 +256,7 @@ class Scene(BaseScene):
         fig:       an existing figure to draw into; a new one if None
     '''
 
+    ############################################################################
     def __init__(self,
                  panels:    Sequence[Panel],
                  *,
@@ -278,10 +295,12 @@ class Scene(BaseScene):
             self._axes.append(ax)
         self._connect()
 
+    ############################################################################
     def _scalable_axes(self) -> list[Axes]:
         ''' The background axes (titles, cards) plus the panel axes'''
         return [self._bg] + self._axes
 
+    ############################################################################
     def _layout(self) -> None:
         ''' Place the canvas (fixed aspect, centered) and scale all text'''
         fw, fh = self.fig.get_size_inches()
@@ -297,6 +316,7 @@ class Scene(BaseScene):
                              wf * (x1 - x0) / cw, hf * (y1 - y0) / ch])
         self._scale_text()
 
+    ############################################################################
     def set_title(self, text: str) -> None:
         ''' Set or replace the bold figure title
 

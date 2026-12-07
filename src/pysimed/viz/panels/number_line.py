@@ -24,6 +24,7 @@ class NumberLinePanel(Panel):
     ylim:  tuple[float, float] = (-1, 1)
     DOT_Y: float = 0.35  # dots float just above the line at y=0
 
+    ############################################################################
     def draw(self, ax: Axes, state: NumberLineState) -> None:
         ''' Draw all dots up to the current one, the newest in its own color
 

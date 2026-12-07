@@ -17,6 +17,7 @@ STACK_IN: float = 0.474   # height of the variates under the axis, in inches
                           # the window)
 
 
+################################################################################
 def layout_cex(n_plots: int) -> float:
     ''' Size factor R applies when plots are stacked (par mfrow)
 
@@ -28,6 +29,7 @@ def layout_cex(n_plots: int) -> float:
     return {1: 1.0, 2: 0.83}.get(n_plots, 0.66)
 
 
+################################################################################
 def point_size(n: int, n_plots: int = 1) -> float:
     ''' Marker area for the inversion points
 
@@ -80,6 +82,7 @@ class CdfInversionPanel(Panel):
     xlim: tuple[float, float] | None = None
     ylim: tuple[float, float] | None = None
 
+    ############################################################################
     def draw(self, ax: Axes, state: Any) -> None:
         ''' Draw the cdf and the inversions shown at this step
 
@@ -149,6 +152,7 @@ class CdfInversionPanel(Panel):
                 clip_on=False, fontsize=10)
         self._under_axis(ax, state, fill, n)
 
+    ############################################################################
     @staticmethod
     def _under_axis(ax: Axes, state: Any, fill: Any, n: int) -> None:
         ''' Draw the upside-down histogram of the variates below the axis

@@ -12,6 +12,7 @@ from matplotlib.axes import Axes
 from matplotlib.patches import Ellipse, Polygon, Rectangle
 
 
+################################################################################
 def blank_axes(ax:   Axes,
                xlim: tuple[float, float] = (0, 200),
                ylim: tuple[float, float] = (0, 200)
@@ -30,6 +31,7 @@ def blank_axes(ax:   Axes,
     ax.patch.set_alpha(0)
 
 
+################################################################################
 def text_box(ax:    Axes,
              text:  str,
              mw:    float,
@@ -75,6 +77,7 @@ def text_box(ax:    Axes,
             fontsize=size, zorder=4, fontweight=weight, fontstyle=style)
 
 
+################################################################################
 def circle(ax:    Axes,
            cx:    float,
            cy:    float,
@@ -97,6 +100,7 @@ def circle(ax:    Axes,
                          facecolor=color, edgecolor=edge))
 
 
+################################################################################
 def segment(ax:    Axes,
             x0:    float,
             y0:    float,
@@ -121,6 +125,7 @@ def segment(ax:    Axes,
             solid_capstyle='butt')
 
 
+################################################################################
 def _curved_head() -> list[tuple[float, float]]:
     ''' The outline of the "curved" arrow head of R's shape package, in units
     of arrow length (x) and half width (y), with the arrow's point at x = 0.5
@@ -145,6 +150,7 @@ def _curved_head() -> list[tuple[float, float]]:
     return [(x - shift, y) for x, y in points]
 
 
+################################################################################
 def polyline(ax:     Axes,
              points: list[tuple[float, float]],
              *,
@@ -165,6 +171,7 @@ def polyline(ax:     Axes,
             solid_capstyle='butt')
 
 
+################################################################################
 def arrow(ax:      Axes,
           x0:      float,
           y0:      float,
@@ -214,6 +221,7 @@ def arrow(ax:      Axes,
                          zorder=3 if zorder is None else zorder))
 
 
+################################################################################
 def roundrect(ax:     Axes,
               mid_x:  float,
               mid_y:  float,
@@ -252,6 +260,7 @@ def roundrect(ax:     Axes,
                          zorder=2))
 
 
+################################################################################
 def clock_angle(index: int, count: int) -> float:
     ''' Angle of a clock slot; slot 0 is at 12 o'clock, running clockwise
 
@@ -264,6 +273,7 @@ def clock_angle(index: int, count: int) -> float:
     return math.pi / 2 - 2 * math.pi * index / count
 
 
+################################################################################
 def polar_point(cx:    float,
                 cy:    float,
                 r:     float,

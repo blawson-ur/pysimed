@@ -134,10 +134,11 @@ def make_state_fcn(fcn:      Callable[..., Any],
     for param in params:
         if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
             continue
-        if param.name in _SPELLINGS and param.kind is not param.POSITIONAL_ONLY:
+        if param.name in _SPELLINGS \
+                and param.kind is not param.POSITIONAL_ONLY:
             matched.append((param.name, *_SPELLINGS[param.name]))
         elif param.default is param.empty or param.name in _SPELLINGS:
-            unsupported.append(param.name)   # required, or not callable by name
+            unsupported.append(param.name)   # required, or not by name
 
     # two spellings of the same quantity is ambiguous
     canonicals = [canonical for _, canonical, _ in matched]
@@ -154,7 +155,8 @@ def make_state_fcn(fcn:      Callable[..., Any],
     if validate and unsupported:
         allowed = '; '.join(
             canonical if len(spellings) == 1 else
-            f"{canonical} (or {', '.join(x for x in spellings if x != canonical)})"
+            f"{canonical} (or "
+            f"{', '.join(x for x in spellings if x != canonical)})"
             for canonical, (_, spellings) in STATE_ALIASES.items())
         bad = ', '.join(f"'{u}'" for u in unsupported)
         raise TypeError(f"'{name}' has unsupported parameter(s): {bad}.  "
