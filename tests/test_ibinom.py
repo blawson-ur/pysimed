@@ -325,4 +325,5 @@ def test_ibinom_windows_start_larger_with_more_plots() -> None:
     ''' The same sizes as for the continuous functions'''
     sizes = [tuple(ibinom(U10, 7, 0.4, show=code).fig.get_size_inches())
              for code in (4, 5, 7)]
-    assert sizes == pytest.approx([(5, 6), (5.4, 7), (5.8, 8)])
+    for size, expected in zip(sizes, [(5, 6), (5.4, 7), (5.8, 8)]):
+        assert size == pytest.approx(expected)

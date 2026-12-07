@@ -420,7 +420,8 @@ def test_window_starts_larger_the_more_plots_it_holds() -> None:
     ''' One plot keeps 5 x 6 inches; two and three plots open larger'''
     sizes = {k: tuple(inorm(U, 10, 2, show=code).fig.get_size_inches())
              for k, code in ((1, 4), (2, 5), (3, 7))}
-    assert sizes == pytest.approx({1: (5, 6), 2: (5.4, 7), 3: (5.8, 8)})
+    for k, expected in {1: (5, 6), 2: (5.4, 7), 3: (5.8, 8)}.items():
+        assert sizes[k] == pytest.approx(expected)
     assert sizes[1][1] < sizes[2][1] < sizes[3][1]
     two = inorm(None, 10, 2)                      # population only: 2 plots
     assert tuple(two.fig.get_size_inches()) == pytest.approx(sizes[2])

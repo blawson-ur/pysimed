@@ -85,8 +85,7 @@ def test_plots_carry_the_title(name: str, args: dict[str, Any],
     out = getattr(pysimed, name)(U, show=7, **args)
     assert out.ax_cdf is not None and out.ax_pdf is not None
     assert out.ax_ecdf is not None
-    assert out.fig.get_suptitle() == title or title in [
-        t.get_text() for t in out.fig.texts]
+    assert title in [t.get_text() for t in out.fig.texts]
 
 
 @pytest.mark.parametrize('name, args, expected, title', CASES)

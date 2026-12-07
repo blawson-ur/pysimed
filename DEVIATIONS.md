@@ -224,6 +224,9 @@ Where the Python port differs from the R code, and why.
 - `plot_delay > 5` warns through `warnings` instead of `message`.
 
 ## Not yet ported
+- `accrej` (acceptance-rejection) and `thinning` (a non-homogeneous Poisson
+  process by thinning), and saving an animation to a GIF or MP4 file (which
+  R does not have either), are not in the first release.
 - `inorm` darkens dashed lines where many `u` values pile up (more than 100
   values); omitted for now.
 - The histogram of variates under the cdf axis is drawn in axes-fraction

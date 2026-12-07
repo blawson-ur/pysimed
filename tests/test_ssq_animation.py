@@ -668,7 +668,8 @@ def test_the_queue_spacing_does_not_change_when_a_power_of_ten_arrives(
         scene.close()
         return out
 
-    assert drawn(before) == pytest.approx(drawn(after))
+    for one, other in zip(drawn(before), drawn(after)):
+        assert one == pytest.approx(other)
 
 
 ################################################################################

@@ -48,7 +48,8 @@ queueTrace['arrivalTimes'], queueTrace['serviceTimes']   # 1000 jobs
 tylersGrill['arrivalTimes'], tylersGrill['serviceTimes'] # 1434 and 110 times
 ```
 
-See `DEVIATIONS.md` for where the port intentionally differs from R.
+See [`DEVIATIONS.md`](https://github.com/blawson-ur/pysimed/blob/main/DEVIATIONS.md)
+for where the port intentionally differs from R.
 
 Every function's help (`help(inorm)`) has an `Examples:` section written as
 doctests; `pytest` runs them (with the plots drawn headlessly), so they stay
