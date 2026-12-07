@@ -49,6 +49,7 @@ class CycleClockPanel(Panel):
                    not in the cycle) and m
         '''
         th = self.theme
+        assert self.xlim is not None and self.ylim is not None
         P.blank_axes(ax, self.xlim, self.ylim)
         cycle, t = state.cycle, len(state.cycle)
         rad = 60 if t < 11 else 70

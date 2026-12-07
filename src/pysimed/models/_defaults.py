@@ -5,7 +5,7 @@ import inspect
 import math
 import warnings
 from collections.abc import Callable, Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 # the types of default process, as in R: Markovian, General, Degenerate
 KNOWN_TYPES: tuple[str, ...] = ('M', 'G', 'D')
@@ -45,11 +45,12 @@ def default_function(ptype:       str,
 
     if ptype == 'M':
         rate = 1.0 if is_arrival else 10 / (9 * num_servers)
-        return lambda: vexp(1, rate=rate, stream=stream)
+        return lambda: cast(float, vexp(1, rate=rate, stream=stream))
 
     if ptype == 'G':
         max_ = 2.0 if is_arrival else 1.8 * num_servers
-        return lambda: vunif(1, min_=0.0, max_=max_, stream=stream)
+        return lambda: cast(float,
+                            vunif(1, min_=0.0, max_=max_, stream=stream))
 
     # ptype == 'D':
     fixed = 1.0 if is_arrival else 0.9 * num_servers

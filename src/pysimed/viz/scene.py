@@ -7,7 +7,7 @@ GridScene (gridscene.py) stacks real data plots that fill the window.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
 
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
@@ -131,19 +131,23 @@ class BaseScene:
                     + ax.get_yticklabels() + labels:
                 self._scale_font(t, s)
             ax.tick_params(length=3.5 * s)
-            for c in ax.collections:   # scatter markers (size is in pt^2) and
+            collections: list[Any] = list(ax.collections)
+            for c in collections:      # scatter markers (size is in pt^2) and
                 base = getattr(c, '_pysimed_base', None)   # line collections
                 if base is None:
                     sizes = c.get_sizes().copy() if hasattr(c, 'get_sizes') \
                         else None
-                    base = c._pysimed_base = (sizes, c.get_linewidths().copy())
+                    base = (sizes, c.get_linewidths().copy())
+                    setattr(c, '_pysimed_base', base)
                 if base[0] is not None:
                     c.set_sizes(base[0] * s * s)
                 c.set_linewidths(base[1] * s)
-            for a in list(ax.lines) + list(ax.patches):
+            artists: list[Any] = list(ax.lines) + list(ax.patches)
+            for a in artists:
                 base = getattr(a, '_pysimed_base', None)
                 if base is None:
-                    base = a._pysimed_base = a.get_linewidth()
+                    base = a.get_linewidth()
+                    setattr(a, '_pysimed_base', base)
                 a.set_linewidth(base * s)
 
     ############################################################################
@@ -157,7 +161,8 @@ class BaseScene:
         '''
         base = getattr(t, '_pysimed_base_size', None)
         if base is None:
-            base = t._pysimed_base_size = t.get_fontsize()
+            base = cast(float, t.get_fontsize())
+            setattr(t, '_pysimed_base_size', base)
         t.set_fontsize(base * s)
 
     ############################################################################
@@ -167,7 +172,7 @@ class BaseScene:
             dpi = self.fig.dpi
             w = int(self.base_size[0] * self.min_scale * dpi)
             h = int(self.base_size[1] * self.min_scale * dpi)
-            window = self.fig.canvas.manager.window
+            window: Any = getattr(self.fig.canvas.manager, 'window', None)
             if hasattr(window, 'setMinimumSize'):      # Qt
                 window.setMinimumSize(w, h)
             elif hasattr(window, 'minsize'):           # Tk
@@ -271,7 +276,7 @@ class Scene(BaseScene):
         self.canvas: tuple[float, float] = canvas
         cw, ch = canvas
 
-        bg = self.fig.add_axes([0, 0, 1, 1], zorder=0)
+        bg = self.fig.add_axes((0, 0, 1, 1), zorder=0)
         bg.set_xlim(0, cw)
         bg.set_ylim(0, ch)
         bg.set_axis_off()
@@ -281,6 +286,7 @@ class Scene(BaseScene):
             self.set_title(title)
 
         for p in self.panels:
+            assert p.rect is not None
             x0, x1, y0, y1 = p.rect
             if p.border:  # background card extends slightly past the panel
                 bg.add_patch(Rectangle((x0 - 5, y0), (x1 - x0) + 10,
@@ -290,7 +296,7 @@ class Scene(BaseScene):
             if p.title:
                 bg.text((x0 + x1) / 2, y1 + 2, p.title, ha='center',
                         va='bottom', fontsize=theme.font_small + 1)
-            ax = self.fig.add_axes([0, 0, 1, 1], zorder=1)
+            ax = self.fig.add_axes((0, 0, 1, 1), zorder=1)
             ax.patch.set_alpha(0)
             self._axes.append(ax)
         self._connect()
@@ -309,11 +315,12 @@ class Scene(BaseScene):
         hf = self.base_size[1] * s / fh
         ox, oy = (1 - wf) / 2, (1 - hf) / 2
         cw, ch = self.canvas
-        self._bg.set_position([ox, oy, wf, hf])
+        self._bg.set_position((ox, oy, wf, hf))
         for p, ax in zip(self.panels, self._axes):
+            assert p.rect is not None
             x0, x1, y0, y1 = p.rect
-            ax.set_position([ox + wf * x0 / cw, oy + hf * y0 / ch,
-                             wf * (x1 - x0) / cw, hf * (y1 - y0) / ch])
+            ax.set_position((ox + wf * x0 / cw, oy + hf * y0 / ch,
+                             wf * (x1 - x0) / cw, hf * (y1 - y0) / ch))
         self._scale_text()
 
     ############################################################################

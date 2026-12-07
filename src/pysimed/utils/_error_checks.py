@@ -66,7 +66,7 @@ def check_type(obj: object, type_: type | types.UnionType) -> None:
         caller_frame = inspect.stack()[1]
         caller_name  = caller_frame.function
         line_num     = caller_frame.lineno
-        try:    type_name = type_.__name__
+        try:    type_name = type_.__name__   # type: ignore[union-attr]
         except: type_name = type_  # UnionType
         msg = f"function '{caller_name}:{line_num}' requires type {type_name}, not {type(obj).__name__}"
         raise TypeError(msg)

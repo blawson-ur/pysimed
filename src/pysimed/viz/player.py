@@ -11,7 +11,7 @@ import select
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
@@ -507,7 +507,7 @@ class Player:
         ''' Return a renderer for measuring text (Agg-based canvases)'''
         canvas = self.scene.fig.canvas
         return canvas.get_renderer() if hasattr(canvas, 'get_renderer') \
-            else self.scene.fig._get_renderer()
+            else cast(Any, self.scene.fig)._get_renderer()
 
     ############################################################################
     def _fig_px(self) -> tuple[float, float]:
@@ -539,7 +539,7 @@ class Player:
         ''' Place the key caps and their descriptions in one centered row'''
         fig, r = self.scene.fig, self._renderer()
         fig_px = self._fig_px()[0]
-        size = self._footer[0][0].get_fontsize() * fig.dpi / 72
+        size = cast(float, self._footer[0][0].get_fontsize()) * fig.dpi / 72
         pad, gap = 0.25 * size, 2.0 * size
         cap_w = [c.get_window_extent(r).width + 2 * pad
                  for c, _ in self._footer]
@@ -568,7 +568,7 @@ class Player:
         fig_w, fig_h = self._fig_px()
         kb = self._help_keys.get_window_extent(r)
         db = self._help_desc.get_window_extent(r)
-        pad = 0.9 * self._help_keys.get_fontsize() * fig.dpi / 72
+        pad = 0.9 * cast(float, self._help_keys.get_fontsize()) * fig.dpi / 72
         gap = 2 * pad
         w = kb.width + gap + db.width
         h = max(kb.height, db.height)

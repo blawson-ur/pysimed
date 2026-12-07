@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any, cast
 from numbers import Integral
 
 
@@ -26,7 +27,8 @@ def parse_show(show_bools: Sequence[bool],
     top = 2 ** n - 1
     if show is None or isinstance(show, bool):
         return flags
-    values = [show] if isinstance(show, (Integral, float)) else list(show)
+    values: list[Any] = [show] if isinstance(show, (Integral, float)) \
+        else list(cast(Sequence[int], show))
     if len(values) not in (1, n) or any(isinstance(v, bool) for v in values):
         raise ValueError(f"'show' must be a single integer in [0, {top}] "
                          f'a la Unix chmod, or a binary sequence of '

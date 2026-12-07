@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import warnings
 from collections.abc import Callable, Generator, Sequence
-from typing import Any
+from typing import Any, cast
 
 from pysimed.utils._error_checks import validate
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
@@ -347,7 +347,7 @@ def _simulate(num_servers:    int,
         # one server is the service stream, so there no draw is made
         if num_servers == 1:
             return avail[0]
-        u = vunif(1, 0.0, 1.0, stream=num_servers)
+        u = cast(float, vunif(1, 0.0, 1.0, stream=num_servers))
         return avail[int(math.floor(len(avail) * u))]
 
     ############################################################################
@@ -902,19 +902,19 @@ def msq(maxArrivals:           float = math.inf,
     flags = dict(saveAllStats=saveAllStats, **save_flags,
                  showOutput=showOutput, showTitle=showTitle,
                  animate=animate)
-    for name, value in flags.items():
-        validate(value, name, type_=bool)
+    for name, flag in flags.items():
+        validate(flag, name, type_=bool)
     validate(showProgress, 'showProgress', type_=bool)
-    for name, value in dict(showQueue=showQueue,
-                            showSkylineSystem=showSkylineSystem,
-                            showSkylineQueue=showSkylineQueue,
-                            showSkylineServer=showSkylineServer).items():
-        validate(value, name, type_=bool, allow_none=True)
+    for name, option in dict(showQueue=showQueue,
+                             showSkylineSystem=showSkylineSystem,
+                             showSkylineQueue=showSkylineQueue,
+                             showSkylineServer=showSkylineServer).items():
+        validate(option, name, type_=bool, allow_none=True)
     validate(showSkyline, 'showSkyline', type_=int, min_=1, max_=7,
              allow_none=True)
-    for name, value in (('plotQueueFcn', plotQueueFcn),
-                        ('plotSkylineFcn', plotSkylineFcn)):
-        if value is not None and not callable(value):
+    for name, fcn in (('plotQueueFcn', plotQueueFcn),
+                      ('plotSkylineFcn', plotSkylineFcn)):
+        if fcn is not None and not callable(fcn):
             raise TypeError(f"'{name}' must be a function")
     if jobImage is not None and not (
             isinstance(jobImage, str) or (isinstance(jobImage, (list, tuple))
@@ -945,7 +945,7 @@ def msq(maxArrivals:           float = math.inf,
     # ----- run ---------------------------------------------------------------
     if seed is not CURRENT_STATE:
         from pysimed.generators import set_seed
-        set_seed(seed)
+        set_seed(cast('int | None', seed))
     show_bar = showProgress and _interactive()
 
     def make_bar() -> Any:

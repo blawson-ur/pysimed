@@ -30,6 +30,7 @@ class EquationPanel(Panel):
             state: an object with step, a, m, xc and xn
         '''
         th = self.theme
+        assert self.xlim is not None and self.ylim is not None
         P.blank_axes(ax, self.xlim, self.ylim)
         k = state.step
         P.text_box(ax, rf'$X_{{{k}}} = a \cdot X_{{{k - 1}}}\ '

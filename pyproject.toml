@@ -8,15 +8,41 @@ version = "0.1.0"
 description = "Discrete-event simulation tools with animated visualizations"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Barry Lawson", email = "blawson@richmond.edu"},
+           {name = "Larry Leemis"}, {name = "Raghu Pasupathy"}]
+keywords = ["simulation", "discrete-event", "queueing", "random variates",
+            "Poisson process", "education", "visualization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Education",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
 dependencies = ["matplotlib>=3.7", "numpy", "scipy>=1.10", "tqdm"]
+
+[project.urls]
+Homepage = "https://github.com/blawson-ur/pysimed"
+Source = "https://github.com/blawson-ur/pysimed"
+Issues = "https://github.com/blawson-ur/pysimed/issues"
 
 [project.optional-dependencies]
 gif = ["pillow"]
 benchmark = ["rpy2"]
-dev = ["pytest", "ruff", "mypy", "build", "twine"]
+dev = ["pytest", "ruff", "mypy", "build", "twine", "types-tqdm"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pysimed"]
+
+[tool.mypy]
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["rpy2", "rpy2.*", "scipy", "scipy.*"]   # no usable type information
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

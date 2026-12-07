@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy.typing
 
 ######################################################################
@@ -43,7 +45,7 @@ class rng:
 
     # class-level variables
     _num_streams: int = 128  # arbitrary
-    _streams:     list[numpy.random.Generator] = [None] * _num_streams
+    _streams:     list[Any] = [None] * _num_streams
 
     # class variables for R-simEd-generator benchmarking
     _base    = None  #  eventually, = importr('base')
@@ -77,7 +79,7 @@ class rng:
         
     ############################################################################
     @classmethod
-    def uniform(cls, a: float, b: float, which_stream: int = 0) -> numpy.float64:
+    def uniform(cls, a: float, b: float, which_stream: int = 0) -> float:
         ''' class-level method to generate floating-point values uniformly
             in [a,b), or in (a,b) if exclude_a is True
         Parameters:

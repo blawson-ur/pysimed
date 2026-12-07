@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 
@@ -64,7 +65,8 @@ def decorate(ax:     Axes,
     # of the (translucent) variate dots stacked below the horizontal axis
     ax.xaxis.set_zorder(10)
     ax.yaxis.set_zorder(10)
-    dotted = dict(color='black', linestyle=':', linewidth=1, clip_on=False)
+    dotted: dict[str, Any] = dict(color='black', linestyle=':', linewidth=1,
+                                  clip_on=False)
     if state.max_q < 1:
         ax.plot([hi] * 2, [0, y_max], **dotted)
     if state.min_q > 0:
@@ -124,7 +126,8 @@ def continuation_dots(ax:    Axes,
                vertical axis, which runs from -4% to 104% of it)
         gap:   points between the cut-off and the first dot
     '''
-    axes_pt = ax.get_position().height * ax.figure.get_figheight() * 72
+    figure = cast(Figure, ax.figure)
+    axes_pt = ax.get_position().height * figure.get_figheight() * 72
     per_pt = (1 + 2 * PAD) * top / axes_pt        # data units in one point
     ys = y + per_pt * (gap + 3.6 * np.arange(3))
     ax.scatter([x] * 3, ys, s=4, color=color, alpha=0.85, linewidths=0,

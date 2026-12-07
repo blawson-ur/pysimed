@@ -217,13 +217,14 @@ def _setup_continuous(dist:             Distribution,
         raise ValueError('the pdf is infinite at an end of the plotted range;'
                          ' use a larger minPlotQuantile or a smaller '
                          'maxPlotQuantile')
-    base = dict(ppf=dist.ppf, has_variates=has_variates, grid_x=grid_x,
-                grid_cdf=np.asarray(dist.cdf(grid_x), float), pdf_x=pdf_x,
-                pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,
-                axis_lo=from_x, axis_hi=to_x,
-                x_ticks=axis_ticks(from_x, to_x), min_q=min_q, max_q=max_q,
-                max_inv_plotted=max_inv_plotted, sample_color=sample_color,
-                population_color=population_color, n_plots=n_plots)
+    base: dict[str, Any] = dict(
+        ppf=dist.ppf, has_variates=has_variates, grid_x=grid_x,
+        grid_cdf=np.asarray(dist.cdf(grid_x), float), pdf_x=pdf_x,
+        pdf_y=pdf_y, pdf_ymax=pdf_ymax, from_x=from_x, to_x=to_x,
+        axis_lo=from_x, axis_hi=to_x, x_ticks=axis_ticks(from_x, to_x),
+        min_q=min_q, max_q=max_q, max_inv_plotted=max_inv_plotted,
+        sample_color=sample_color, population_color=population_color,
+        n_plots=n_plots)
 
     def frame(i: int) -> InversionState:
         ''' State for the first i variates

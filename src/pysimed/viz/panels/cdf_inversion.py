@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.colors import to_rgba
 from matplotlib.patches import Rectangle
 
@@ -166,7 +167,8 @@ class CdfInversionPanel(Panel):
         if n <= 1 or state.hist_edges is None:
             return
         edges, dens = state.hist_edges, state.hist_density
-        axes_in = ax.get_position().height * ax.figure.get_figheight()
+        figure = cast(Figure, ax.figure)
+        axes_in = ax.get_position().height * figure.get_figheight()
         stack = STACK_IN * layout_cex(state.n_plots) / axes_in  # of the axes
         for lo, hi, d in zip(edges[:-1], edges[1:], dens):
             lo, hi = max(lo, state.from_x), min(hi, state.to_x)

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.colors import to_rgba
 
 from pysimed.viz.panels._axes_util import (clip_to_range,
@@ -89,7 +90,8 @@ class DiscreteCdfPanel(Panel):
 
         # stacked variate dots: R spaces them by the height of an "x" (about
         # 3.4 points) and squeezes a stack that would exceed 18 dots
-        axes_pt = ax.get_position().height * ax.figure.get_figheight() * 72
+        figure = cast(Figure, ax.figure)
+        axes_pt = ax.get_position().height * figure.get_figheight() * 72
         offset = STACK_PT * layout_cex(state.n_plots) * 1.08 / axes_pt
         if state.max_count > MAX_IN_STACK:
             offset *= MAX_IN_STACK / state.max_count

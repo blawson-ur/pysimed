@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import cast
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -69,7 +70,7 @@ class GridScene(BaseScene):
             if len(axes) < len(panels):
                 raise ValueError(f'{len(panels)} plots requested but only '
                                  f'{len(axes)} axes supplied')
-            fig = axes[0].figure
+            fig = cast(Figure, axes[0].figure)
         super().__init__(panels, figsize, min_scale, theme, fig,
                          managed=axes is None)
         self._bottom:          float = (self.BOTTOM if controls
@@ -79,7 +80,7 @@ class GridScene(BaseScene):
         self._title_artist:    Text | None = None
         self._subtitle_artist: Text | None = None
         if axes is None:
-            self._axes = [self.fig.add_axes([0, 0, 1, 1])
+            self._axes = [self.fig.add_axes((0, 0, 1, 1))
                           for _ in self.panels]
         else:
             self._axes = list(axes[:len(self.panels)])
@@ -104,7 +105,7 @@ class GridScene(BaseScene):
         h = (top - self.inches(self._bottom) - (n - 1) * gap) / n
         for k, ax in enumerate(self._axes):
             y0 = top - (k + 1) * h - k * gap
-            ax.set_position([self.LEFT, y0, self.RIGHT - self.LEFT, h])
+            ax.set_position((self.LEFT, y0, self.RIGHT - self.LEFT, h))
         self._place_title()
         self._scale_text()
 

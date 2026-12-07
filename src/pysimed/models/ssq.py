@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Callable, Generator
-from typing import Any
+from typing import Any, cast
 
 from pysimed.utils._error_checks import validate
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
@@ -32,10 +32,12 @@ def _get_next_event_type(calendar: dict[CalendarEnum,
         members of CalendarEnum); an arrival wins a tie
     '''
     min_time = math.inf
-    if calendar[ARRIVAL][STATUS] == OPEN and calendar[ARRIVAL][TIME] < min_time:
-        min_type = ARRIVAL; min_time = calendar[ARRIVAL][TIME]
-    if calendar[SERVER][STATUS] == BUSY and calendar[SERVER][TIME] < min_time:
-        min_type = SERVER;  min_time = calendar[SERVER][TIME]
+    if calendar[ARRIVAL][STATUS] == OPEN \
+            and cast(float, calendar[ARRIVAL][TIME]) < min_time:
+        min_type = ARRIVAL; min_time = cast(float, calendar[ARRIVAL][TIME])
+    if calendar[SERVER][STATUS] == BUSY \
+            and cast(float, calendar[SERVER][TIME]) < min_time:
+        min_type = SERVER;  min_time = cast(float, calendar[SERVER][TIME])
     return min_type, min_time
 
 
@@ -78,7 +80,8 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
     # the event calendar: a type, the time of the event, and a state
     #   arrivals: state 1 when arrivals are allowed, 0 when not
     #   server:   state 1 when busy (time is when service completes), else 0
-    calendar = {
+    calendar: dict[CalendarEnum,
+                   list[float | ArrivalStatus | ServerStatus]] = {
         ARRIVAL: [math.inf, OPEN],
         SERVER:  [math.inf, IDLE]
     }
@@ -145,7 +148,7 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
                                           t_current / max_time)),
             num_rejections = num_rejections,
             service_time   = service_time,
-            completion_time = calendar[SERVER][TIME]
+            completion_time = cast(float, calendar[SERVER][TIME])
                 if calendar[SERVER][STATUS] == BUSY else math.nan,
             num_arrivals   = num_arrivals,
             num_started    = len(per_job_info["start_times"]),
@@ -818,7 +821,7 @@ def ssq(maxArrivals:           float = math.inf,
     # set the seed (if appropriate) and then run the simulation loop
     if seed is not CURRENT_STATE:
         from pysimed.generators import set_seed
-        set_seed(seed)
+        set_seed(cast('int | None', seed))
 
     def make_bar() -> Any:
         ''' A progress bar for this run'''
