@@ -7,6 +7,13 @@ Where the Python port differs from the R code, and why.
   `Xs[2:length(Xs)]` returns `NA`; the port returns the seed.
 - `lehmer`: the width of the current-position box used a stale loop variable
   in R; the port uses the current position.
+- `ibeta`, `ifd`, `it` and their `v*` generators, with `ncp`: R's non-central
+  quantiles come from root-finding on a distribution function that is exact
+  only to about 1e-9 in probability, so they differ slightly from the exact
+  quantile (checked against the Poisson-mixture distribution function): by
+  about 1e-7 in relative terms in the body of the distribution, and up to
+  8e-4 in the far tail (`ifd` at u = 1 - 1e-6). The port gets them from scipy,
+  which is exact there, so the two differ by those amounts.
 - `checkQuants`: R's error message names `q1` twice ("'x' must be less than
   'x'"); the port names both arguments.
 - `igamma`: when `rate` is given, R labels the title's beta with `scale`, but

@@ -160,7 +160,9 @@ def quantileTPS(times:   Sequence[float],
     for p in probs:
         validate(p, 'probs', type_=float, min_=0, max_=1)
     period = t[-1] - t[0]
-    n = n[:len(intervals)] if len(n) == len(t) else n
+    # as R does, drop the last number when times and numbers are of equal
+    # length: it is the value after the last time, so lasts for no time
+    n, intervals = n[:len(t) - 1], intervals[:len(t) - 1]
     order = np.argsort(n, kind='stable')
     cumulative = np.cumsum(intervals[order])
     cumulative[-1] = period           # not the cumsum, for exact last entry
