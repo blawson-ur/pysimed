@@ -13,10 +13,11 @@ from pysimed.variates import (InversionResult, ibeta, ibinom, icauchy, ichisq,
 # loaded on first use: importing them seeds the random number streams and
 # loads scipy, which a plain `import pysimed` should not pay for
 _DATASETS: tuple[str, ...] = ('queueTrace', 'tylersGrill')    # likewise
+_MONTECARLO: tuple[str, ...] = ('craps', 'galileo')           # likewise
 _GENERATORS: tuple[str, ...] = (
-    'set_seed', 'vbeta', 'vbinom', 'vcauchy', 'vchisq', 'vexp', 'vfd', 'vgamma',
-    'vgeom', 'vlnorm', 'vlogis', 'vnbinom', 'vnorm', 'vpois', 'vt', 'vunif',
-    'vweibull')
+    'sample', 'set_seed', 'vbeta', 'vbinom', 'vcauchy', 'vchisq', 'vexp',
+    'vfd', 'vgamma', 'vgeom', 'vlnorm', 'vlogis', 'vnbinom', 'vnorm', 'vpois',
+    'vt', 'vunif', 'vweibull')
 
 # a class users receive is defined in a private module, marked @public (see
 # pysimed/utils/_api.py), imported here, and listed in __all__ so that it is
@@ -25,7 +26,7 @@ __all__ = ['CURRENT_STATE', 'InversionResult', 'ibeta', 'ibinom', 'icauchy',
            'ichisq', 'iexp', 'ifd', 'igamma', 'igeom', 'ilnorm', 'ilogis',
            'inbinom', 'inorm', 'ipois', 'it', 'iunif', 'iweibull', 'lehmer',
            'meanTPS', 'msq', 'oBatch', 'quantileTPS', 'sdTPS', 'ssq', 'ssqvis',
-           *_DATASETS, *_GENERATORS]
+           *_DATASETS, *_MONTECARLO, *_GENERATORS]
 __version__ = '0.1.0'
 
 
@@ -45,10 +46,14 @@ def __getattr__(name: str) -> Any:
     if name in _DATASETS:
         from pysimed.data import load
         return load(name)
+    if name in _MONTECARLO:
+        from pysimed import montecarlo
+        return getattr(montecarlo, name)
     raise AttributeError(f"module 'pysimed' has no attribute '{name}'")
 
 
 ################################################################################
 def __dir__() -> list[str]:
     ''' List the package's public names, including the lazy generators'''
-    return sorted(set(globals()) | set(_GENERATORS) | set(_DATASETS))
+    return sorted(set(globals()) | set(_GENERATORS) | set(_DATASETS)
+                  | set(_MONTECARLO))

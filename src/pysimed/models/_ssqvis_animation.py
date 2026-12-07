@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from pysimed.models._ssq_animation import ALERT, BULLET, SsqRecorder
+from pysimed.models._ssq_animation import SsqRecorder
 from pysimed.models._ssqvis_frame import VisFrame
 from pysimed.models._ssqvis_sim import Simulation
 from pysimed.viz.panels.ssqvis import Y_TOTAL, stretch
@@ -45,17 +45,6 @@ def canvas_rect(region: tuple[float, float, float, float]
 
 
 ################################################################################
-def seconds_text(x: float | None) -> str:
-    ''' A number as R's format(round(x, 3), nsmall = 3) writes it
-
-    Parameters:
-        x: the number, or None if not yet known
-    Returns:
-        the text, "NA" if not known (str)
-    '''
-    return 'NA' if x is None or math.isnan(x) else f'{round(x, 3):.3f}'
-
-
 class VisRecorder(SsqRecorder):
     ''' Pulls frames from a running ssqvis simulation and remembers them
 
@@ -112,46 +101,6 @@ class VisRecorder(SsqRecorder):
         if not self.finished:
             self._advance(f'jump:{job}')
         return len(frames)
-
-    ############################################################################
-    def view_job(self, text: str) -> None:
-        ''' Print what is known of one job at the current step (R's "job n")
-
-        Parameters:
-            text: what the user typed after "job"
-        '''
-        say = self.player.say
-        try:
-            job = int(text)
-        except ValueError:
-            job = 0
-        if job < 1:
-            say(f"\t{ALERT} 'job' must be followed by the job # you want to "
-                "view, e.g., 'job 5'")
-            return
-        frame: VisFrame = self.frame(self.player.i)       # type: ignore
-        if job > frame.num_arrivals:
-            say(f'\t{ALERT} Job {job} has not yet arrived')
-            return
-        per = frame.per_job
-
-        def known(key: str) -> float | None:
-            values = per[key]
-            return values[job - 1] if job <= len(values) else None
-
-        wait, service = known('wait_times'), known('service_times')
-        sojourn = None if wait is None or service is None else wait + service
-        arrived = known('arrival_times')
-        departure = None if sojourn is None or arrived is None \
-            else arrived + sojourn
-        say(f'\tViewing Job {job}')
-        for label, value in (
-                ('Arrival Time     ', known('arrival_times')),
-                ('Interarrival Time', known('interarrival_times')),
-                ('Wait Time        ', wait), ('Service Time     ', service),
-                ('Sojourn Time     ', sojourn),
-                ('Departure Time   ', departure)):
-            say(f'\t {BULLET} {label} = {seconds_text(value)}')
 
 
 ################################################################################

@@ -351,7 +351,7 @@ def test_jump_goes_to_an_arrival_in_the_window(
 
 ################################################################################
 def test_view_job_tells_what_is_known_of_a_job() -> None:
-    ''' R's "job n": the times, "NA" for what has not happened yet'''
+    ''' "job n" prints what ssq's does: the times known so far'''
     set_seed(1234)
     sim = VisSimulation(Process('M', True), Process('M', False), math.inf,
                         10, math.inf, 15, None, True).run()
@@ -366,8 +366,11 @@ def test_view_job_tells_what_is_known_of_a_job() -> None:
     rec.frame(14)
     rec.view_job('1')
     assert said[0] == '\tViewing Job 1'
-    assert said[1].startswith('\t • Arrival Time      = ')
-    assert 'Wait Time         = 0.000' in said[3]
+    assert said[1].startswith('\t • Interarrival Time = ')
+    assert said[2].startswith('\t • Arrival Time      = ')
+    assert said[3].startswith('\t • Start Time        = ')
+    assert 'Wait Time         = 0.000' in said[4]
+    assert said[-1].startswith('\t • Departure Time    = ')
     said.clear()
     rec.view_job('2')
     assert 'has not yet arrived' in said[0]
@@ -411,8 +414,9 @@ def test_job_images_are_not_yet_available() -> None:
 
 
 ################################################################################
-def test_progress_bars_are_off_while_animating(monkeypatch: Any) -> None:
-    ''' ssq and ssqvis show a progress bar when animating only if asked'''
+def test_progress_bars_follow_r_while_animating(monkeypatch: Any) -> None:
+    ''' showProgress is True by default (as in R): with only the last picture
+    the bar is shown as usual, and asking for none shows none'''
     import sys
 
     import pysimed.models.ssq     # noqa: F401  (the modules, not the functions)
@@ -427,11 +431,11 @@ def test_progress_bars_are_off_while_animating(monkeypatch: Any) -> None:
     quiet = dict(maxTime=30, seed=1, plotDelay=0, showOutput=False)
     ssq(animate=True, showQueue=True, **quiet)
     ssqvis(**quiet)
-    assert made == []
-    ssq(animate=True, showQueue=True, showProgress=True, **quiet)
-    ssqvis(showProgress=True, **quiet)
     assert len(made) == 2
     made.clear()
+    ssq(animate=True, showQueue=True, showProgress=False, **quiet)
+    ssqvis(showProgress=False, **quiet)
+    assert made == []
     ssq(maxTime=30, seed=1, showOutput=False)        # not animating
     assert len(made) == 1
 
@@ -505,3 +509,33 @@ def test_the_skyline_axes_in_ssqvis() -> None:
                       if len(ln.get_xdata()) > 2), None)
         if first == 0:
             assert start == 0                      # no line left of 0
+
+
+################################################################################
+def test_the_progress_bar_runs_through_100_percent() -> None:
+    ''' However the run ends, the bar is brought to the full 1000 and closed'''
+    class Count:
+        ''' A bar that counts'''
+        total, closed = 0, False
+
+        def update(self, n: int) -> None:
+            ''' Count progress'''
+            self.total += n
+
+        def close(self) -> None:
+            ''' Finish'''
+            self.closed = True
+
+    for kwargs in (dict(max_time=50.0, max_arrivals=math.inf),
+                   dict(max_time=math.inf, max_arrivals=12)):
+        set_seed(1234)
+        bar = Count()
+        sim = VisSimulation(Process('M', True), Process('M', False),
+                            kwargs['max_time'], kwargs['max_arrivals'],
+                            math.inf, 15, bar, False).run()
+        try:
+            while True:
+                next(sim)
+        except StopIteration:
+            pass
+        assert bar.total == 1000 and bar.closed

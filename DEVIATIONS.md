@@ -181,10 +181,6 @@ Where the Python port differs from the R code, and why.
   the end and `q` stops where it is, as in R. After `e` or a jump, the steps
   skipped are not built, so going back from there shows the step before the
   skip. "Back" (new) otherwise works as in `ssq`.
-- `showProgress` is off by default while animating (in `ssq` it defaults to
-  `None`: on without animation, off with it; `ssqvis` has the parameter, which R
-  lacks, defaulting to `False`), so the bar does not appear in the terminal
-  while stepping through a window.
 - The number of slots in the queue follows the width of the newest job's box
   (7 until a number has 4 digits, then fewer). R takes one slot away at each
   power of ten (at job 10, 100, ...), which respaces the whole queue as job 10
@@ -363,3 +359,28 @@ Where the Python port differs from the R code, and why.
 - R's help example for `queueTrace` returns the first time on every call (it
   assigns with `<-` inside the function); the port's example returns each time
   in turn, starting over at the end.
+
+## `sample`, `craps` and `galileo`
+- `sample` has `stream` default 0 and no `NULL` (R's `NULL` calls
+  `base::sample`, with base R's generator), as for the `v*` generators: the
+  variates always come from a stream (0 to 127, R's 1 to 100). `antithetic`
+  therefore always applies. Under `BENCHMARK=TRUE` its results equal R's for
+  the same seed and stream (R's stream k is k - 1 here).
+- `sample`'s `x` is a positive whole number (the items 1..x), any other single
+  number or a string (the one item), or a list, tuple, range, 1-D array or
+  dict; there are no R data frames (a DataFrame is refused). An array in
+  gives an array out, a dict in gives a dict of the chosen pairs (its `prob`
+  follow its keys' order; `replace=True` is refused, as a dict cannot hold a
+  pair twice), otherwise a list. With `size=1` given explicitly the item
+  itself is returned, not a one-item list (R returns a length-1 vector, which
+  is the same thing in R).
+- `sample` accepts `prob` summing to 1 within 1e-9; R tests the sum exactly
+  (`sum(prob) != 1`) and so refuses valid weights such as ten values of 0.1.
+  R leaves the last running sum as rounded at the start, so a draw beyond it
+  gives `NA`; the port makes it 1. Removing an item with weight 1 does not
+  divide by zero.
+- `craps` and `galileo` roll their dice with stream 0 (R uses `base::sample`,
+  with base R's generator). Under `BENCHMARK=TRUE` they call R's
+  `base::sample(1:6, 1)`, so a seed gives R's numbers. `galileo` returns a
+  list of 18 floats with `nan` for the two impossible sums, as R's `NA`.
+

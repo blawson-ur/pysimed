@@ -487,26 +487,27 @@ def test_jump_goes_to_an_arrival_in_the_window(
 
 
 ################################################################################
-def test_the_progress_bar_is_off_while_animating_by_default(
+def test_the_progress_bar_waits_for_the_end_while_animating(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    ''' showProgress None means a bar only when not animating'''
+    ''' As in R, showProgress is True by default: the bar is shown as usual
+    without animation or with plotDelay 0, and while stepping not until the
+    user runs to the end (e)'''
     made: list[Any] = []
     monkeypatch.setattr(ENGINE, '_interactive', lambda: True)
     monkeypatch.setattr(ENGINE, '_make_bar',
                         lambda *a: made.append(a) or _Bar())
-    for delay in (0, 0.001):
-        msq(maxArrivals=10, seed=1, plotDelay=delay, showQueue=True,
-            showOutput=False)
-    assert made == []              # animating: no bar by default
     msq(maxArrivals=10, seed=1, plotDelay=0, showQueue=True,
-        showProgress=True, showOutput=False)
-    assert len(made) == 1          # asked for: R shows it as usual
+        showOutput=False)
+    assert len(made) == 1          # only the last picture: R's bar as usual
     made.clear()
     msq(maxArrivals=10, seed=1, plotDelay=0.001, showQueue=True,
-        showProgress=True, showOutput=False)
+        showOutput=False)
     assert made == []              # not until the user runs to the end ('e')
     msq(maxArrivals=10, seed=1, showOutput=False)
     assert len(made) == 1          # not animating: the bar
+    made.clear()
+    msq(maxArrivals=10, seed=1, showOutput=False, showProgress=False)
+    assert made == []              # asked not to
     plt.close('all')
 
 

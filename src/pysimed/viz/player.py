@@ -642,25 +642,31 @@ class Player:
                         "'e' end, 'h' help, 'q' quit.")
             if self._poll_timer is not None:
                 self._poll_timer.start()
-        self._redraw()
-        self._announce()
-        if self.key_source is None:
-            self.scene.fig.canvas.draw()
-            plt.pause(0.1)    # a new window needs longer than 1 ms
-            while not self.done and self.scene.is_open():
-                self.scene.fig.canvas.start_event_loop(0.25)
-        else:
-            for key in self.key_source:
-                self.handle_key(key)
-                if self.done:
-                    break
-        self._timer.stop()
-        if self._poll_timer is not None:
-            self._poll_timer.stop()
-        self._blinking = False
+        try:
+            self._redraw()
+            self._announce()
+            if self.key_source is None:
+                self.scene.fig.canvas.draw()
+                plt.pause(0.1)    # a new window needs longer than 1 ms
+                while not self.done and self.scene.is_open():
+                    self.scene.fig.canvas.start_event_loop(0.25)
+            else:
+                for key in self.key_source:
+                    self.handle_key(key)
+                    if self.done:
+                        break
+        finally:
+            # however the run ends (even by Ctrl-C or an error), stop the
+            # timers: a poll left running would go on reading what is typed
+            # in the terminal, even for the next window, and answer from
+            # this window's simulation
+            self._timer.stop()
+            if self._poll_timer is not None:
+                self._poll_timer.stop()
+            self._blinking = False
+            self.done = True
         if self.scene.is_open():
             for cid in self._cids:
                 self.scene.fig.canvas.mpl_disconnect(cid)
-            self.done = True
             self._redraw()
         return self.i

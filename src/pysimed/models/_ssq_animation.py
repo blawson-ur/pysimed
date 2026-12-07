@@ -230,12 +230,13 @@ class SsqRecorder:
         say(f'\tViewing Job {job}')
         say(f'\t {BULLET} Interarrival Time = {seconds_text(interarrival)}')
         say(f'\t {BULLET} Arrival Time      = {seconds_text(arrival)}')
-        if per_job['rejected'][job - 1]:
+        rejected = per_job.get('rejected', [])      # (ssqvis has none)
+        if rejected and rejected[job - 1]:
             say(f'\t {BULLET} (job rejected -- system full)')
             return
         # rejected arrivals are not served, so the job's place among the
         # served is its number less the earlier rejections
-        place = sum(1 for r in per_job['rejected'][:job] if not r)
+        place = sum(1 for r in rejected[:job] if not r) if rejected else job
         if place > frame.num_started:
             say(f'\t {BULLET} (job queued but not started)')
             return

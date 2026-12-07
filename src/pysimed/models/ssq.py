@@ -387,7 +387,7 @@ def ssq(maxArrivals:           float = math.inf,
         showSkylineQueue:      bool | None = None,
         showSkylineServer:     bool | None = None,
         showTitle:             bool = True,
-        showProgress:          bool | None = None,
+        showProgress:          bool = True,
         jobImage:              str | list[str] | None = None,
         plotDelay:             float | None = None
        ) -> dict[str, Any]:
@@ -515,9 +515,8 @@ def ssq(maxArrivals:           float = math.inf,
         showTitle:             if True, displays a title at the top of each
                                plot
         showProgress:          if True, displays a progress bar on screen
-                               during execution; if None (default), it is
-                               displayed when not animating, and not
-                               displayed when animating
+                               during execution (when animating, only once
+                               the run goes to the end, e.g., after "e")
         jobImage:              a list of URLs/local addresses of images to
                                use as jobs (not yet available: a warning is
                                given and it is ignored)
@@ -789,7 +788,7 @@ def ssq(maxArrivals:           float = math.inf,
         validate(value, name, type_=bool)
     validate(saveAllStats, "saveAllStats", type_=bool)
     validate(showOutput,   "showOutput",   type_=bool)
-    validate(showProgress, "showProgress", type_=bool, allow_none=True)
+    validate(showProgress, "showProgress", type_=bool)
 
     # if user turns on saveAllStats, set all to true ignoring other arguments
     save_flags = user_save_flags
@@ -824,8 +823,6 @@ def ssq(maxArrivals:           float = math.inf,
         ''' A progress bar for this run'''
         return make_progress_bar(max_time, max_arrivals, max_departures)
 
-    if showProgress is None:         # a bar is a distraction in an animation
-        showProgress = not anim.animate
     show_bar = showProgress and interactive()
     if anim.animate:
         from pysimed.models._ssq_animation import animate_ssq, queue_title

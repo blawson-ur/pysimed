@@ -170,6 +170,7 @@ class VisSimulation:
         # R's per-job vectors, one entry per job (index 0 is job 1)
         self.arr_times:   list[float] = []
         self.int_arr:     list[float] = []
+        self.start_times: list[float] = []
         self.wait_times:  list[float] = []
         self.service_times: list[float] = []
 
@@ -218,8 +219,10 @@ class VisSimulation:
             nums_in_system=self.nums_sys, end_of_sim=self.end_of_sim,
             jump_job=self.jump_next, num_arrivals=self.num_arrivals,
             num_departures=self.num_departures,
+            time=self.t, num_started=self.num_started,
             per_job=dict(arrival_times=self.arr_times,
                          interarrival_times=self.int_arr,
+                         start_times=self.start_times,
                          wait_times=self.wait_times,
                          service_times=self.service_times))
         self.jump_next = 0
@@ -682,6 +685,12 @@ class VisSimulation:
                     break
             self.count_progress()
 
+        # ensure the bar runs through the end, whichever limit ended the run
+        if self.bar is not None:
+            self.bar.update(1000 - self.shown)
+            self.shown = 1000
+            self.bar.close()
+
         return (yield from self.finish(meanTPS))
 
     def arrival_event_start(self) -> None:
@@ -704,6 +713,7 @@ class VisSimulation:
             if self.quit:
                 return
             self.svr_cal_time, self.svr_busy = self.t + self.cur_svc, True
+            self.start_times.append(self.t)
             self.wait_times.append(0.0)
             self.service_times.append(self.cur_svc)
             self.num_started += 1
@@ -741,6 +751,7 @@ class VisSimulation:
             if self.quit:
                 return
             self.svr_cal_time = self.t + self.cur_svc
+            self.start_times.append(self.t)
             self.wait_times.append(
                 self.t - self.arr_times[self.ids[0] - 1])
             self.service_times.append(self.cur_svc)

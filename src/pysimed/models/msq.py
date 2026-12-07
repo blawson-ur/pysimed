@@ -729,7 +729,7 @@ def msq(maxArrivals:           float = math.inf,
         showSkylineQueue:      bool | None = None,
         showSkylineServer:     bool | None = None,
         showTitle:             bool = True,
-        showProgress:          bool | None = None,
+        showProgress:          bool = True,
         plotQueueFcn:          Callable[..., Any] | None = None,
         plotSkylineFcn:        Callable[..., Any] | None = None,
         jobImage:              str | Sequence[str] | None = None,
@@ -802,9 +802,9 @@ def msq(maxArrivals:           float = math.inf,
         showSkylineQueue:      show the number in queue (animation)
         showSkylineServer:     show the number of busy servers (animation)
         showTitle:             show a title (animation)
-        showProgress:          show a progress bar when run at a terminal;
-                               if None (default), it is shown when not
-                               animating, and not shown when animating
+        showProgress:          show a progress bar when run at a terminal
+                               (when animating, only once the run goes to
+                               the end, e.g., after "e")
         plotQueueFcn:          function drawing the queue (not yet
                                available: a warning is given and it is
                                ignored)
@@ -904,7 +904,7 @@ def msq(maxArrivals:           float = math.inf,
                  animate=animate)
     for name, value in flags.items():
         validate(value, name, type_=bool)
-    validate(showProgress, 'showProgress', type_=bool, allow_none=True)
+    validate(showProgress, 'showProgress', type_=bool)
     for name, value in dict(showQueue=showQueue,
                             showSkylineSystem=showSkylineSystem,
                             showSkylineQueue=showSkylineQueue,
@@ -946,8 +946,6 @@ def msq(maxArrivals:           float = math.inf,
     if seed is not CURRENT_STATE:
         from pysimed.generators import set_seed
         set_seed(seed)
-    if showProgress is None:         # a bar is a distraction in an animation
-        showProgress = not anim.animate
     show_bar = showProgress and _interactive()
 
     def make_bar() -> Any:

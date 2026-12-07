@@ -17,6 +17,16 @@ In an interactive plot press `h` for the keys: arrows or ENTER to step,
 `j` to jump, `e` for the end, `q` to quit. The terminal works too: type
 `b`, `j 12`, `e`, `q`, ... and press ENTER (ENTER alone steps forward).
 
+Monte Carlo simulations and sampling use the same streams:
+
+```python
+from pysimed import craps, galileo, sample
+
+craps(10000, seed=8675309)             # estimate of P(win) = 244/495
+galileo(10000)                         # P(sum = 3, ..., 18); first two are nan
+sample(5, stream=1)                    # a permutation of 1, ..., 5
+```
+
 Two data sets come with the package, loaded on first use:
 
 ```python

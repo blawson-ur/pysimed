@@ -160,9 +160,12 @@ class VisFrame:
         jump_job:       the number of the arrival being processed, on the
                         first frame of its event (0 for any other frame)
         per_job:        the simulation's per-job lists (arrival_times,
-                        interarrival_times, wait_times, service_times)
+                        interarrival_times, start_times, wait_times,
+                        service_times)
         num_arrivals:   arrivals so far
         num_departures: departures so far
+        time:           the simulation clock
+        num_started:    jobs that have begun service so far
     '''
     chyron:         str = ''
     idf:            Idf | None = None
@@ -183,3 +186,5 @@ class VisFrame:
     per_job:        dict[str, list[Any]] = field(default_factory=dict)
     num_arrivals:   int = 0
     num_departures: int = 0
+    time:           float = 0.0
+    num_started:    int = 0

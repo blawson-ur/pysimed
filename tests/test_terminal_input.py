@@ -203,3 +203,25 @@ def test_the_animations_do_not_announce_steps_in_the_terminal(
                            and isinstance(k.value, ast.Constant)
                            and k.value.value is False
                            for k in node.keywords), (path.name, node.lineno)
+
+
+def test_an_interrupted_run_stops_polling_the_terminal() -> None:
+    ''' A run that ends by an error (or Ctrl-C) must not leave its poll timer
+    running, or it would go on taking what is typed for the next window'''
+    class Boom(Exception):
+        ''' Stands for Ctrl-C or an error in a handler'''
+
+    def keys() -> Any:
+        yield 'right'
+        raise Boom
+
+    player = Player(Scene([BlankPanel((0, 200, 0, 200))]), lambda i: i,
+                    plot_delay=-1, terminal_reader=lambda: None,
+                    print_fn=lambda _: None, key_source=keys())
+    stopped: list[str] = []
+    # (a key_source runs without the terminal, so give it a timer to watch)
+    player._poll_timer = type('T', (), {'stop': lambda s: stopped.append('x'),
+                                        'start': lambda s: None})()
+    with pytest.raises(Boom):
+        player.run(5)
+    assert stopped and player.done

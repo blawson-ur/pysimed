@@ -34,7 +34,7 @@ def ssqvis(maxArrivals:           float = math.inf,
            showSkylineSystem:     bool = True,
            showSkylineServer:     bool = True,
            showTitle:             bool = True,
-           showProgress:          bool = False,
+           showProgress:          bool = True,
            jobImage:              str | list[str] | None = None,
            plotDelay:             float = -1
           ) -> dict[str, Any]:
@@ -129,8 +129,7 @@ def ssqvis(maxArrivals:           float = math.inf,
                                window
         showProgress:          if True, displays a progress bar on screen
                                while the simulation runs to the end (after
-                               "e" or a jump, or with plotDelay=0); off by
-                               default, as the window shows the progress
+                               "e" or a jump, or with plotDelay=0)
         jobImage:              a list of URLs/local addresses of images to
                                use as jobs (not yet available: a warning is
                                given and it is ignored)
