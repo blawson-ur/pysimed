@@ -234,7 +234,7 @@ class VisSimulation:
         return frame
 
     ############################################################################
-    def pause(self) -> Generator[VisFrame, 'str | None', None]:
+    def pause(self) -> Generator[VisFrame, str | None, None]:
         ''' R's PauseCurrPlot: show the window and wait for the user
 
         Yields a frame if frames are being built, and acts on the command
@@ -386,7 +386,7 @@ class VisSimulation:
                           cmp_time:    float,
                           u:           float,
                           x:           float
-                         ) -> Generator[VisFrame, 'str | None', None]:
+                         ) -> Generator[VisFrame, str | None, None]:
         ''' R's DrawInversionProcess: the steps of generating one time
 
         Parameters:
@@ -512,7 +512,7 @@ class VisSimulation:
                  is_arrival: bool,
                  advance:    bool = True,
                  pre_draw:   bool = True
-                ) -> Generator[VisFrame, 'str | None', float]:
+                ) -> Generator[VisFrame, str | None, float]:
         ''' R's specifyCurrentEventSteps/SpecifyEventSteps: generate one time
         (an interarrival or a service time), showing the steps if building
 
@@ -537,7 +537,7 @@ class VisSimulation:
         return x
 
     ############################################################################
-    def service_impossible(self) -> Generator[VisFrame, 'str | None', None]:
+    def service_impossible(self) -> Generator[VisFrame, str | None, None]:
         ''' R's DrawServiceAsImpossible: process 5, the server goes idle and
         its completion leaves the calendar'''
         self.draw_queue_skyline_stats()
@@ -574,7 +574,7 @@ class VisSimulation:
         yield from self.pause()
 
     ############################################################################
-    def arrival_impossible(self) -> Generator[VisFrame, 'str | None', None]:
+    def arrival_impossible(self) -> Generator[VisFrame, str | None, None]:
         ''' R's DrawArrivalAsImpossible: process 6, no more arrivals are
         allowed, so the next arrival leaves the calendar'''
         self.draw_queue_skyline_stats()
@@ -730,7 +730,7 @@ class VisSimulation:
 
     ############################################################################
     def arrival(self, _quitting: bool) -> Generator[VisFrame,
-                                                     'str | None', None]:
+                                                     str | None, None]:
         ''' Process an arrival (R's event type 'a'), after its bookkeeping'''
         if self.num_in_system == 1:
             self.cur_svc = yield from self.generate(1, False)
@@ -765,7 +765,7 @@ class VisSimulation:
             self.cur_ia = math.inf
 
     ############################################################################
-    def departure(self) -> Generator[VisFrame, 'str | None', None]:
+    def departure(self) -> Generator[VisFrame, str | None, None]:
         ''' Process a departure (R's event type 's')'''
         self.num_departures += 1
         self.num_in_system -= 1

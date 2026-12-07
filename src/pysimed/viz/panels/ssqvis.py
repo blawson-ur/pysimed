@@ -734,7 +734,6 @@ class SsqvisPanel(Panel):
         # the server
         job = ids[0] if ids else 0
         color = BUSY_COLOR
-        svc = ('s' if False else '')
         idle = not ids
         if idle:
             color, svc_text, cmp_text = IDLE_COLOR, 'idle', ''

@@ -2,7 +2,6 @@
 inversion'''
 from __future__ import annotations
 
-import math
 import sys
 import warnings
 from collections.abc import Sequence

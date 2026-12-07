@@ -44,6 +44,31 @@ files = ["src"]
 module = ["rpy2", "rpy2.*", "scipy", "scipy.*"]   # no usable type information
 ignore_missing_imports = true
 
+[tool.ruff]
+line-length = 79
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501",     # long lines are kept where they line up similar things
+    "E701",     # compact style: one-line if/else and `a = 1; b = 2`
+    "E702",
+    "E731",     # lambdas
+    "E741",     # R's names (l, O, I) are used in formulas
+    "B905",     # zip() of equal-length lists
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/pysimed/**/__init__.py" = ["F401"]       # these re-export
+# code written by the package's author, left as written
+"src/pysimed/generators/*" = ["F541", "E402", "W291", "W293"]
+"src/pysimed/utils/_error_checks.py" = ["E722", "W291", "W293"]
+"src/pysimed/utils/oBatch.py" = ["B028"]
+"src/pysimed/models/ssq.py" = ["W293"]
+# attributes are attached to matplotlib artists with setattr, for mypy
+"src/pysimed/viz/scene.py" = ["B010"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
 addopts = "--doctest-modules"

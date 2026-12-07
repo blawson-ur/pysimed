@@ -161,7 +161,7 @@ print(*state())
 def test_unknown_attribute_still_raises() -> None:
     ''' The lazy loader only answers for the generator names'''
     with pytest.raises(AttributeError):
-        pysimed.not_a_function
+        pysimed.not_a_function  # noqa: B018
     assert {'set_seed', 'vunif', 'vexp', 'vbinom'} <= set(dir(pysimed))
 
 

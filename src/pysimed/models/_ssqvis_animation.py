@@ -11,7 +11,6 @@ import math
 from typing import Any
 
 from pysimed.models._queue_common import QueueRecorder
-from pysimed.models._ssqvis_frame import VisFrame
 from pysimed.models._ssqvis_sim import Simulation
 from pysimed.viz.panels.ssqvis import Y_TOTAL, stretch
 
