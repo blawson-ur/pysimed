@@ -1,6 +1,66 @@
-# pysimed
+# pysimed (Simulation Education)
 
-Discrete-event simulation tools with animated visualizations.
+This package contains various functions to be used for simulation
+education, including: simple Monte Carlo simulation functions; queueing
+simulation functions with optional animation; variate generation
+functions capable of producing independent streams and antithetic
+variates; separate functions for visualizing/animating (a) event-driven
+simulation details of a single-server queue model, (b) a Lehmer
+random-number generator, (c) generation of a non-homogeneous Poisson
+process via inversion, and (d) random variate generation for various
+discrete and continuous distributions; and functions to compute
+time-persistent statistics. The package also contains two queueing data
+sets (one fabricated, one real-world) to facilitate input modeling.
+
+pysimed is a Python port of the R package
+[simEd](https://CRAN.R-project.org/package=simEd); the R package's
+acceptance-rejection (`accrej`) and thinning (`thinning`) visualizations
+are not yet included.
+
+## Example
+
+This is an example showing use of the `ssq` function in our package to
+simulate a simple M/M/1 queue, passing in a custom exponential
+interarrival function defined using our `vexp` variate generator, and
+then plotting the number in the system across time, with superimposed
+time-averaged statistics computed using `meanTPS` and `sdTPS`:
+
+```python
+import matplotlib.pyplot as plt
+from pysimed import meanTPS, sdTPS, ssq, vexp
+
+def myArrFcn():
+    return vexp(1, rate=1 / 0.95, stream=0)
+
+output = ssq(maxArrivals=100, seed=8675309, interarrivalFcn=myArrFcn,
+             saveNumInSystem=True, showOutput=False)
+avg = meanTPS(output['numInSystemT'], output['numInSystemN'])
+sd = sdTPS(output['numInSystemT'], output['numInSystemN'])
+
+fig, ax = plt.subplots()
+ax.step(output['numInSystemT'], output['numInSystemN'], where='post')
+ax.axhline(avg, lw=2, color='red')
+for level in (avg - sd, avg + sd):
+    ax.axhline(level, lw=2, ls=':', color='red')
+ax.set(title='M/M/1 Queue', xlabel='time', ylabel='number in system')
+ax.spines[['top', 'right']].set_visible(False)
+plt.show()
+```
+
+## Installation
+
+Install the current version of `pysimed` from PyPI using
+`pip install pysimed` (Python 3.11 or later).
+
+Note that `pysimed` uses NumPy's implementation of the Mersenne Twister
+(MT19937), with streams 2^128 draws apart, to provide independent streams
+of uniform(0,1) random numbers (numbered 0 to 127, where simEd's are
+numbered from 1). It also depends on SciPy, for the quantile functions
+used in inversion; on Matplotlib, for plots and animations; and on tqdm,
+for progress bars. If any of these is not already installed, the previous
+step will install it automatically.
+
+## More examples
 
 ```python
 from pysimed import ibinom, inorm, lehmer, vunif
