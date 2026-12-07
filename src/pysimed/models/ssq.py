@@ -7,6 +7,7 @@ from collections.abc import Callable, Generator
 from typing import Any, cast
 
 from pysimed.utils._error_checks import validate
+from pysimed.utils._rcompat import r_round, r_signif, r_str
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
 from pysimed.models._defaults import (SimState, resolve_interarrival,
                                       resolve_service)
@@ -116,7 +117,7 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
     event_type: CalendarEnum | None = None
     accepted_jobs: list[int] = []     # arrival numbers of the accepted jobs
     scanned = 0                       # arrivals looked at for accepted_jobs
-    last_shown = 0.0                  # the time of the latest snapshot
+    stopped_at_max_time = False       # the loop ended before an event at max_time
 
     def take_snapshot(final: bool = False) -> SsqFrame:
         ''' Describe the system as it is now (a la R's plotCurrSSQ arguments)
@@ -126,14 +127,15 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
         Returns:
             the snapshot (SsqFrame)
         '''
-        nonlocal scanned, last_shown
+        nonlocal scanned
         while scanned < num_arrivals:
             if not per_job_info["rejected"][scanned]:
                 accepted_jobs.append(scanned + 1)
             scanned += 1
-        # a run ended by max_time stops before the next event is processed
-        unprocessed = final and t_current != last_shown
-        last_shown = t_current
+        # a run ended by max_time stops before the next event is processed,
+        # so the final picture shows no job just leaving (comparing times
+        # with the last snapshot failed when only the last was taken)
+        unprocessed = final and stopped_at_max_time
         return SsqFrame(
             time           = t_current,
             curr_system    = tuple(accepted_jobs[num_departures:]),
@@ -184,6 +186,7 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
             server_status_values.append(server_status_values[-1])
             server_t.append(t_current)
             server_n.append(server_n[-1])
+            stopped_at_max_time = True
             break
 
         if event_type == ARRIVAL:         # process an arrival to the system
@@ -504,9 +507,11 @@ def ssq(maxArrivals:           float = math.inf,
                                supersedes the individual showSkyline...
                                parameter values. An integer from 1 to 7 using
                                a chmod-like octal component specification:
-                               use 1, 2, 4 for system, queue, and server
+                               use 4, 2, 1 for system, queue, and server
                                respectively, summing to indicate the desired
-                               combination (e.g., 7 for all)
+                               combination (e.g., 7 for all; R's help says
+                               1, 2, 4, but its code, like this one, reads 4
+                               as the system)
         showSkylineSystem:     if True, includes the number in system as part
                                of the skyline plot. The value for showSkyline
                                supersedes this parameter's value.
@@ -857,12 +862,12 @@ def ssq(maxArrivals:           float = math.inf,
         print(f"numArrivals:       {sim_results['numArrivals']}")
         print(f"numDepartures:     {sim_results['numDepartures']}")
         print(f"numRejections:     {sim_results['numRejections']}")
-        print(f"simulationEndTime: {sim_results['simulationEndTime']:.4f}")
-        print(f"avgWait:           {sim_results['avgWait']:.4f}")
-        print(f"avgSojourn:        {sim_results['avgSojourn']:.4f}")
-        print(f"avgNumInSystem:    {sim_results['avgNumInSystem']:.4f}")
-        print(f"avgNumInQueue:     {sim_results['avgNumInQueue']:.4f}")
-        print(f"utilization:       {sim_results['utilization']:.4f}")
+        print(f"simulationEndTime: {r_str(r_round(sim_results['simulationEndTime'], 5))}")
+        print(f"avgWait:           {r_str(r_signif(sim_results['avgWait'], 5))}")
+        print(f"avgSojourn:        {r_str(r_signif(sim_results['avgSojourn'], 5))}")
+        print(f"avgNumInSystem:    {r_str(r_signif(sim_results['avgNumInSystem'], 5))}")
+        print(f"avgNumInQueue:     {r_str(r_signif(sim_results['avgNumInQueue'], 5))}")
+        print(f"utilization:       {r_str(r_signif(sim_results['utilization'], 5))}")
 
     wanted = ['numArrivals', 'numDepartures', 'numRejections',
               'simulationEndTime',

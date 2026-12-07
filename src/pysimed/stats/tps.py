@@ -143,10 +143,14 @@ def quantileTPS(times:   Sequence[float],
     Parameters:
         times:   non-decreasing times at which the statistic changed
         numbers: the values of the time-persistent statistic
-        probs:   probabilities, each in [0, 1]
+        probs:   probabilities, each in [0, 1], none repeated
     Returns:
         the quantile for each probability, keyed by its label such as '25%'
+        (as R names them: 100 * p as R's paste writes it, then '%')
         (dict of str to float)
+    Raises:
+        ValueError: if a probability is out of range or repeated (a dict
+                    cannot hold the same label twice)
 
     Examples:
         >>> times  = [1, 2, 3, 4, 5]
@@ -159,6 +163,16 @@ def quantileTPS(times:   Sequence[float],
         probs = [probs]
     for p in probs:
         validate(p, 'probs', type_=float, min_=0, max_=1)
+    # R's names: paste(probs * 100, "%"), i.e., as.character (15 significant
+    # digits, scientific where narrower: 1e-04%)
+    from pysimed.utils._rcompat import r_str
+    labels = [f'{r_str(p * 100)}%' for p in probs]
+    # a repeated label would silently overwrite the earlier entry (R keeps
+    # both, but can only reach the first by name)
+    repeated = sorted({lab for lab in labels if labels.count(lab) > 1})
+    if repeated:
+        raise ValueError(f"'probs' must not repeat a probability: "
+                         f"{', '.join(repeated)}")
     period = t[-1] - t[0]
     # as R does, drop the last number when times and numbers are of equal
     # length: it is the value after the last time, so lasts for no time
@@ -169,4 +183,4 @@ def quantileTPS(times:   Sequence[float],
     idx = np.searchsorted(cumulative, np.asarray(probs, dtype=float) * period,
                           side='left')
     values = n[order][np.minimum(idx, len(cumulative) - 1)]
-    return {f'{p * 100:g}%': float(v) for p, v in zip(probs, values)}
+    return {lab: float(v) for lab, v in zip(labels, values)}

@@ -33,9 +33,11 @@ def fmt(value: float) -> str:
     Parameters:
         value: the parameter value
     Returns:
-        the value rounded to 3 places without trailing zeros (str)
+        the value rounded to 3 places as R's round, written as R's paste
+        writes it (so 1234567, not 1.23457e+06) (str)
     '''
-    return f'{round(float(value), 3):g}'
+    from pysimed.utils._rcompat import r_round, r_str
+    return r_str(r_round(float(value), 3))
 
 
 ################################################################################
@@ -96,13 +98,24 @@ def beta_distribution(shape1: float,
         return _continuous('beta', beta(shape1, shape2), title)
     a, b = shape1, shape2
     frozen = ncf(2 * a, 2 * b, ncp)
+    # at the ends the transformed density below is wrong (0 * inf at x = 1,
+    # and scipy's ncf density at 0 is 0 even where the limit is not); the
+    # limits, as R's dbeta gives them, are those of the Poisson(ncp / 2)
+    # mixture of beta(a + j, b) densities:
+    #   x = 0: 0, b * exp(-ncp / 2) (the j = 0 term) or infinite, as a is
+    #          above, at or below 1
+    #   x = 1: 0, a + ncp / 2 (the mean of a + j) or infinite, as b is above,
+    #          at or below 1
+    at_zero = 0.0 if a > 1 else (b * np.exp(-ncp / 2) if a == 1 else np.inf)
+    at_one  = 0.0 if b > 1 else (a + ncp / 2 if b == 1 else np.inf)
 
     def pdf(x: Any) -> Any:
         ''' Density at x (array)'''
         x = np.asarray(x, float)
         with np.errstate(divide='ignore', invalid='ignore'):
             f = b * x / (a * (1 - x))
-            return frozen.pdf(f) * b / (a * (1 - x) ** 2)
+            inside = frozen.pdf(f) * b / (a * (1 - x) ** 2)
+        return np.where(x == 0, at_zero, np.where(x == 1, at_one, inside))
 
     def cdf(x: Any) -> Any:
         ''' Distribution function at x (array)'''
@@ -256,10 +269,44 @@ def t_distribution(df: float, ncp: float | None = None) -> Distribution:
     Returns:
         the specification for t(df[, ncp]) (Distribution)
     '''
+    import math
+
+    import numpy as np
     from scipy.stats import nct, t
     title = (rf"Student's t ($\nu$ = {fmt(df)}"
              + ('' if ncp is None else rf', $\mu$ = {fmt(ncp)}') + ')')
-    return _continuous('t', t(df) if ncp is None else nct(df, ncp), title)
+    if ncp is not None:
+        return _continuous('t', nct(df, ncp), title)
+    frozen = t(df)
+    # far in the tails scipy's quantile can fail (+inf for df = 5 at 1e-300,
+    # a false plateau of -4.7e153 for df = 0.5 at 1e-100); there
+    # F(t) = K |t|^-df / df to double precision (the next term is relative
+    # 1/t^2), so |t| = (K / (df p))^(1 / df), which gives R's qt (to its own
+    # accuracy). It replaces scipy's value only where that does not give p
+    # back, and only where |t| > 1e8
+    log_k = (math.lgamma((df + 1) / 2) - math.lgamma(df / 2)
+             - 0.5 * math.log(df * math.pi) + (df + 1) / 2 * math.log(df))
+
+    def ppf(q: Any) -> Any:
+        ''' Quantile function, with the tail expansion where scipy fails
+
+        Parameters:
+            q: probabilities in [0, 1]
+        Returns:
+            the quantiles (array)
+        '''
+        q = np.asarray(q, float)
+        x = np.asarray(frozen.ppf(q), float)
+        tail = np.minimum(q, 1 - q)
+        with np.errstate(divide='ignore', over='ignore', invalid='ignore'):
+            back = np.where(q < 0.5, frozen.cdf(x), frozen.sf(x))
+            wrong = ~np.isfinite(x) | (np.abs(back - tail) > 1e-6 * tail)
+            log_t = (log_k - math.log(df) - np.log(tail)) / df
+            size = np.exp(log_t)                   # inf where it overflows
+        use = wrong & (tail > 0) & (log_t > math.log(1e8))
+        return np.where(use, np.where(q < 0.5, -size, size), x)
+
+    return Distribution('t', 'continuous', frozen.pdf, frozen.cdf, ppf, title)
 
 
 ################################################################################
@@ -294,20 +341,26 @@ def weibull_distribution(shape: float, scale: float) -> Distribution:
 
 
 ################################################################################
-def _discrete(name: str, frozen: Any, title: str) -> Distribution:
+def _discrete(name:      str,
+              frozen:    Any,
+              title:     str,
+              geom_prob: float | None = None
+             ) -> Distribution:
     ''' A discrete distribution on 0, 1, 2, ... from a frozen scipy.stats one
 
-    R's quantile function at 0 is the smallest value, 0, while scipy's ppf(0)
-    is one below the support (-1), so the quantile function is clamped there.
+    The quantile function is R's (r_discrete_ppf, or qgeom's closed form for
+    the geometric): R's at 0 is the smallest value, 0, and R's fuzz makes a
+    u at a jump F(k) give k, where scipy's ppf can give k + 1.
 
     Parameters:
-        name:   the distribution's name, e.g., 'poisson'
-        frozen: the frozen scipy.stats distribution
-        title:  plot title; mathtext is allowed
+        name:      the distribution's name, e.g., 'poisson'
+        frozen:    the frozen scipy.stats distribution
+        title:     plot title; mathtext is allowed
+        geom_prob: for the geometric, its probability (R's qgeom is used)
     Returns:
         the specification (Distribution)
     '''
-    import numpy as np
+    from pysimed.utils._rcompat import r_discrete_ppf, r_geom_ppf
 
     def ppf(q: Any) -> Any:
         ''' Quantile function with R's value at 0
@@ -315,10 +368,12 @@ def _discrete(name: str, frozen: Any, title: str) -> Distribution:
         Parameters:
             q: probabilities in [0, 1]
         Returns:
-            the smallest x with F(x) >= q, and 0 where q is 0 (array)
+            the smallest x with F(x) >= q (as R finds it), and 0 where q
+            is 0 (array)
         '''
-        q = np.asarray(q, float)
-        return np.where(q <= 0, 0.0, frozen.ppf(q))
+        if geom_prob is not None:
+            return r_geom_ppf(q, geom_prob)
+        return r_discrete_ppf(frozen, q)
 
     return Distribution(name, 'discrete', frozen.pmf, frozen.cdf, ppf, title)
 
@@ -351,7 +406,7 @@ def geom_distribution(prob: float) -> Distribution:
     '''
     from scipy.stats import nbinom
     return _discrete('geometric', nbinom(1, prob),
-                     f'Geometric (p = {fmt(prob)})')
+                     f'Geometric (p = {fmt(prob)})', geom_prob=prob)
 
 
 ################################################################################

@@ -16,7 +16,6 @@ import pysimed
 from pysimed import set_seed, vbinom, vexp, vunif
 from pysimed.generators.generators import _generate_uniforms
 from pysimed.generators.rng_mt19937 import BENCHMARK, rng
-from pysimed.utils._error_checks import check_range, check_type
 
 pytestmark = pytest.mark.skipif(
     BENCHMARK, reason='these tests assume the numpy generator, not R via rpy2')
@@ -122,21 +121,6 @@ def test_argument_checks(call: Any, error: type[Exception]) -> None:
 
 
 ################################################################################
-def test_check_type_and_range_helpers() -> None:
-    ''' The shared checkers accept good values and reject bad ones'''
-    check_type(5, int)
-    check_type(3.14, float)
-    check_type(3, int | float)
-    with pytest.raises(TypeError):
-        check_type('5', int)
-    check_range(5, 0, 10)
-    with pytest.raises(ValueError):
-        check_range(11, 0, 10)
-    with pytest.raises(ValueError):
-        check_range(0, 0, 10, include_min=False)
-
-
-################################################################################
 def test_generators_load_lazily_and_scipy_waits_until_needed() -> None:
     ''' import pysimed loads neither; seeding and drawing never load scipy'''
     code = """
@@ -168,51 +152,11 @@ def test_unknown_attribute_still_raises() -> None:
 ################################################################################
 def test_numpy_numbers_are_accepted() -> None:
     ''' numpy integers, floats and bools stand in for their Python types'''
-    check_type(np.int64(4), int)
-    check_type(np.float32(1.5), float)
-    check_type(np.int32(2), float)           # an integer may act as a float
-    check_type(np.True_, bool)
     set_seed(3)
     assert len(vexp(np.int64(5), rate=np.float64(2.0))) == 5
     assert len(vunif(np.int32(3), np.float32(0.0), np.float32(2.0))) == 3
     assert len(vbinom(np.int64(4), np.int64(10), np.float64(0.5))) == 4
-
-
-################################################################################
-def test_wrong_types_raise_type_error_not_key_error() -> None:
-    ''' Any wrong type, including an int for a bool, gives a TypeError'''
-    for obj, type_ in [(3, str), (1, bool), (0, bool), (2.5, int),
-                       ('a', float), (None, int), ([1], int),
-                       (np.int64(1), str)]:
-        with pytest.raises(TypeError):
-            check_type(obj, type_)
-    with pytest.raises(TypeError):
-        check_type(True, int | float)
-
-
-################################################################################
-def test_a_bool_is_not_a_number() -> None:
-    ''' True and False are rejected where numbers are expected (as in R)'''
-    for type_ in (int, float, complex):
-        with pytest.raises(TypeError):
-            check_type(True, type_)
-        with pytest.raises(TypeError):
-            check_type(np.False_, type_)
-    check_type(True, bool)                   # but fine where a bool is wanted
-    check_type(False, bool | str)
-
-
-################################################################################
-def test_check_range_message_uses_the_right_symbols() -> None:
-    ''' The error text reflects include_min and include_max separately'''
-    with pytest.raises(ValueError, match=r'11 \(arg\) <= 10 \(max\)'):
-        check_range(11, 0, 10)
-    with pytest.raises(ValueError, match=r'10 \(arg\) < 10 \(max\)'):
-        check_range(10, 0, 10, include_max=False)
-    with pytest.raises(ValueError, match=r'0 \(arg\) > 0 \(min\)'):
-        check_range(0, 0, 10, include_min=False)
-    with pytest.raises(ValueError, match=r'-1 \(arg\) >= 0 \(min\)$'):
-        check_range(-1, 0, 10, include_max=False)   # only the min is broken
+    assert len(vexp(2, stream=np.int64(1), antithetic=np.True_)) == 2
 
 
 ################################################################################
@@ -230,15 +174,16 @@ def test_vbinom_allows_a_zero_probability_like_r() -> None:
     assert vbinom(6, 5, 0.0) == [0] * 6
     assert vbinom(6, 5, 0) == [0] * 6
     assert vbinom(6, 5, 1.0) == [5] * 6
-    assert vbinom(3, 0, 0.5) == [0, 0, 0]     # zero trials
+    with pytest.raises(ValueError, match="'size' must be positive"):
+        vbinom(3, 0, 0.5)                     # zero trials: R's minex = 0
 
 
 ################################################################################
-def test_vbinom_messages_name_vbinom() -> None:
-    ''' Errors from vbinom no longer say vexp'''
-    with pytest.raises(ValueError, match='vbinom: stream must be in'):
+def test_vbinom_messages_name_the_argument() -> None:
+    ''' Errors say which argument is wrong, in R's checkVal wording'''
+    with pytest.raises(ValueError, match=r"'stream' must be .* in \[0, 127\]"):
         vbinom(5, 10, 0.5, stream=999)
-    with pytest.raises(ValueError, match=r'vbinom: must have 0 <= prob <= 1'):
+    with pytest.raises(ValueError, match=r"'prob' must be .* in \[0, 1\]"):
         vbinom(5, 10, 1.5)
 
 

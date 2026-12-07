@@ -1,60 +1,10 @@
-''' Tests for the generic type and range checks'''
+''' Tests for the argument checks (validate and those built on it)'''
 import math
 
 import numpy as np
 import pytest
 
-from pysimed.utils._error_checks import check_range, check_type, validate
-
-
-################################################################################
-@pytest.mark.parametrize('value, type_', [
-    (5, int), (3.14, float), (3, float), ('test', str), ([1, 2, 3], list),
-    (np.int64(3), int), (np.float64(2.5), float), (3, int | float),
-    ('one', bool | str),
-])
-def test_check_type_accepts(value: object, type_: type) -> None:
-    ''' Matching types pass, numpy numbers standing in for Python ones'''
-    check_type(value, type_)
-
-
-################################################################################
-@pytest.mark.parametrize('value, type_', [
-    ('5', int), (3, str), ([1, 2, '3'], tuple), (True, int), (True, float),
-    ('one', int | float),
-])
-def test_check_type_rejects(value: object, type_: type) -> None:
-    ''' Wrong types raise a TypeError naming the caller and the types'''
-    with pytest.raises(TypeError, match='requires type'):
-        check_type(value, type_)
-
-
-################################################################################
-@pytest.mark.parametrize('value, kwargs', [
-    (5, dict(min_=0, max_=10)), (3.14, dict(min_=1.0, max_=3.2)),
-    (0, dict(min_=0, max_=0)),
-])
-def test_check_range_accepts(value: float, kwargs: dict[str, float]) -> None:
-    ''' Values inside the (inclusive) bounds pass'''
-    check_range(value, **kwargs)
-
-
-################################################################################
-@pytest.mark.parametrize('value, kwargs', [
-    (5, dict(min_=0.0, max_=1.0)), (-5, dict(min_=0, max_=1)),
-    (0, dict(min_=0, max_=0, include_min=False, include_max=False)),
-])
-def test_check_range_rejects(value: float, kwargs: dict[str, float]) -> None:
-    ''' Values outside the bounds raise a ValueError'''
-    with pytest.raises(ValueError, match='requires'):
-        check_range(value, **kwargs)
-
-
-################################################################################
-def test_check_range_uses_the_given_message() -> None:
-    ''' A message given by the caller replaces the default one'''
-    with pytest.raises(ValueError, match='nope'):
-        check_range(5, min_=0, max_=1, msg='nope')
+from pysimed.utils._error_checks import validate
 
 
 ################################################################################

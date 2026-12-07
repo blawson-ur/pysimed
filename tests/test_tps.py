@@ -100,3 +100,18 @@ def test_the_functions_are_public() -> None:
     ''' Importable from the top of the package'''
     for name in ('meanTPS', 'sdTPS', 'quantileTPS'):
         assert name in pysimed.__all__
+
+
+################################################################################
+def test_labels_are_r_names() -> None:
+    ''' The labels are R's paste(probs * 100, "%"): 15 significant digits'''
+    q = quantileTPS([0, 1, 2, 3, 4, 5], [1, 2, 1, 1, 2, 0],
+                    [0.123456789, 1 / 3, 0.07, 1e-7])
+    assert list(q) == ['12.3456789%', '33.3333333333333%', '7%', '1e-05%']
+
+
+################################################################################
+def test_repeated_probabilities_are_rejected() -> None:
+    ''' A repeat would silently overwrite an entry of the dict'''
+    with pytest.raises(ValueError, match='50%'):
+        quantileTPS([0, 1, 2, 3], [1, 2, 1, 0], [0.25, 0.5, 0.5])

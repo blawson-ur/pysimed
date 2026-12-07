@@ -44,7 +44,9 @@ class rng:
     '''
 
     # class-level variables
-    _num_streams: int = 128  # arbitrary
+    # 128 is arbitrary; under BENCHMARK the streams are R's, of which simEd
+    # has 25 (simEd_max_streams), so the checks refuse a stream R would
+    _num_streams: int = 25 if BENCHMARK else 128
     _streams:     list[Any] = [None] * _num_streams
 
     # class variables for R-simEd-generator benchmarking
@@ -74,8 +76,11 @@ class rng:
                 cls._base = importr("base")
                 cls._rstream = importr("simEd")
                 robjects.r("library(simEd)")
-            if seed is not None:
-                robjects.r(f"set.seed({seed})")
+            # as R's set.seed(NULL) does, None re-randomizes every stream
+            # (skipping the call would silently continue from the current
+            # state, and so could repeat an earlier seeded run)
+            robjects.r("set.seed(NULL)" if seed is None
+                       else f"set.seed({seed})")
         
     ############################################################################
     @classmethod
@@ -92,8 +97,9 @@ class rng:
         #return cls._streams[which_stream].uniform(a,b)
 
         if BENCHMARK:
+            # R's U(0, 1) draw, scaled to [a, b) as numpy's uniform does
             u = robjects.r(f"vunif(1, 0, 1, stream = {which_stream + 1})")
-            return u[0]
+            return a + (b - a) * float(u[0])
         else:
             return cls._streams[which_stream].uniform(a,b)
 

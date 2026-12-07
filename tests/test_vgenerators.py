@@ -1,6 +1,7 @@
 ''' Tests for the v* generators other than vunif, vexp and vbinom'''
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pytest
@@ -135,3 +136,53 @@ def test_gamma_rate_and_scale_agree() -> None:
     assert pysimed.vgamma(4, 3, rate=2) == pytest.approx(by_scale)
     set_seed(5)
     assert pysimed.vgamma(4, 3, rate=2, scale=0.5) == pytest.approx(by_scale)
+
+
+@pytest.mark.parametrize('call', [
+    lambda: pysimed.vexp(1, rate=math.nan),
+    lambda: pysimed.vnorm(1, mean=math.nan),
+    lambda: pysimed.vbinom(1, 3, math.nan),
+    lambda: pysimed.vbeta(1, 2, 2, ncp=math.nan),
+])
+def test_nan_parameters_are_refused(call: Any) -> None:
+    ''' NaN would give NaN variates (a garbage integer for the discrete
+    distributions); R's checkVal refuses NA, and validate calls NaN not a
+    number'''
+    with pytest.raises(TypeError, match='not nan'):
+        call()
+
+
+@pytest.mark.parametrize('call', [
+    lambda: pysimed.vexp(1, rate=math.inf),
+    lambda: pysimed.vunif(1, -math.inf, 0.0),
+    lambda: pysimed.vpois(1, math.inf),
+    lambda: pysimed.vnbinom(1, 3, mu=math.inf),
+])
+def test_infinite_parameters_are_refused(call: Any) -> None:
+    ''' As everywhere in the package (R's checkVal lets Inf through)'''
+    with pytest.raises(ValueError, match='must be finite'):
+        call()
+
+
+def test_whole_floats_are_integers_as_in_r() -> None:
+    ''' n, size, stream and the seed take any whole number, as R's checkVal
+    does; the result is the same as for the int'''
+    set_seed(1_000_000)
+    as_ints = pysimed.vbinom(3, 10, 0.5, stream=2)
+    set_seed(1e6)
+    assert pysimed.vbinom(3.0, 10.0, 0.5, stream=2.0) == as_ints
+    with pytest.raises(ValueError, match="'n' must be"):
+        pysimed.vexp(2.5)
+
+
+@pytest.mark.parametrize('seed', [0, -5, 2.5])
+def test_seed_must_be_a_positive_whole_number(seed: float) -> None:
+    ''' As R's set.seed requires for the simEd streams'''
+    with pytest.raises(ValueError, match="'seed' must be"):
+        set_seed(seed)
+
+
+def test_vunif_needs_min_below_max() -> None:
+    ''' R stops when min >= max (the port returned NaN for min == max)'''
+    with pytest.raises(ValueError, match="'min_' < 'max_'"):
+        pysimed.vunif(1, 1.0, 1.0)

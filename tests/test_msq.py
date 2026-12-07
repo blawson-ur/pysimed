@@ -431,3 +431,47 @@ def test_series_end_with_a_value_at_the_final_time() -> None:
     assert len(out['numInSystemT']) == len(out['numInSystemN'])
     assert len(out['numInQueueT']) == len(out['numInQueueN'])
     assert all(ts[-1] == 30 for ts in out['serverStatusT'])
+
+
+################################################################################
+@pytest.mark.parametrize('given, code', [
+    ('LR', 'LRU'), ('LF', 'LFU'), ('C', 'CYC'), ('ra', 'RAN'), ('O', 'ORD'),
+    ('lru', 'LRU')])
+def test_server_selection_takes_a_unique_prefix(given: str, code: str) -> None:
+    ''' As R's match.arg does (and, unlike R, in either case)'''
+    assert (run(maxArrivals=40, numServers=3, seed=7, serverSelection=given)
+            == run(maxArrivals=40, numServers=3, seed=7, serverSelection=code))
+
+
+################################################################################
+@pytest.mark.parametrize('given', ['L', '', 'LRUX', 3])
+def test_server_selection_refuses_ambiguous_or_unknown(given: Any) -> None:
+    ''' 'L' could be LRU or LFU, as R's match.arg also says'''
+    with pytest.raises(ValueError, match='unique prefix'):
+        run(maxArrivals=5, serverSelection=given)
+
+
+################################################################################
+@pytest.mark.parametrize('servers, kind, expected', [
+    (13, 'D', 11.7), (21, 'D', 18.9), (13, 'G', 23.4)])
+def test_default_service_parameters_go_through_text_as_in_r(
+        servers: int, kind: str, expected: float) -> None:
+    ''' R pastes them into the function's source (0.9 * 13 is then 11.7,
+    not 11.700000000000001)'''
+    from pysimed.models._defaults import default_function
+    import pysimed.generators as g
+    if kind == 'D':
+        assert default_function('D', False, num_servers=servers)() == expected
+    else:
+        g.set_seed(1)
+        draw = default_function('G', False, num_servers=servers)()
+        g.set_seed(1)
+        assert draw == g.vunif(1, min_=0.0, max_=expected, stream=1)
+
+
+################################################################################
+def test_series_times_are_floats() -> None:
+    ''' The first time of each series is 0.0, as every later one is'''
+    out = run(maxTime=0.05, seed=12345)
+    assert all(isinstance(out[k][0], float)
+               for k in ('numInSystemT', 'numInQueueT'))

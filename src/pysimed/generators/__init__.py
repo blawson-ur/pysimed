@@ -12,4 +12,3 @@ from .sample                import sample
 from .generators_continuous import (vbeta, vcauchy, vchisq, vexp, vfd, vgamma,
                                     vlnorm, vlogis, vnorm, vt, vunif, vweibull)
 from .generators_discrete   import vbinom, vgeom, vnbinom, vpois
-from ..utils._error_checks  import check_type, check_range

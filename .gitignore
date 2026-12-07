@@ -6,3 +6,6 @@ dist/
 
 # reference material (R sources and earlier Python code), not part of the package
 reference_code/
+
+# the review of the port against R (a working document; kept locally)
+REVIEW.md

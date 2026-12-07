@@ -161,3 +161,35 @@ def test_defaults_draw_one_value() -> None:
     ''' With u omitted one variate is drawn'''
     assert len(pysimed.iexp(plot=False)) == 1
     assert len(pysimed.iunif(plot=False)) == 1
+
+
+################################################################################
+@pytest.mark.parametrize('shape1, shape2, ncp, at_ends', [
+    (2, 2, 1, [0.0, 0.0]),                   # R: dbeta(c(0, 1), 2, 2, ncp = 1)
+    (2, 1, 1, [0.0, 2.5]),
+    (1, 1, 2, [0.36787944117144233, 2.0]),
+    (0.5, 0.5, 1, [float('inf'), float('inf')]),
+])
+def test_noncentral_beta_density_at_the_ends(shape1: float, shape2: float,
+                                             ncp: float,
+                                             at_ends: list[float]) -> None:
+    ''' The density at 0 and 1 is R's dbeta limit, not NaN or 0'''
+    from pysimed.variates._distributions import beta_distribution
+    pdf = beta_distribution(shape1, shape2, ncp).pdf([0.0, 1.0])
+    assert list(pdf) == pytest.approx(at_ends)
+
+
+################################################################################
+def test_ibeta_with_ncp_plots_to_the_upper_end() -> None:
+    ''' maxPlotQuantile = 1 is plotted, as in R (R's value 0.4191107)'''
+    x = pysimed.ibeta(0.3, shape1=2, shape2=2, ncp=1, minPlotQuantile=0,
+                      maxPlotQuantile=1)
+    assert x == pytest.approx([0.4191107], abs=1e-7)
+
+
+################################################################################
+@pytest.mark.parametrize('u', [float('nan'), [0.2, float('nan')]])
+def test_nan_u_is_refused(u: Any) -> None:
+    ''' R stops on NA in u; min and max alone would let NaN through'''
+    with pytest.raises(ValueError, match='NaN'):
+        pysimed.inorm(u, plot=False)

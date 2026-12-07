@@ -33,6 +33,7 @@ def default_function(ptype:       str,
         a function returning one time (callable)
     '''
     from pysimed.generators import vexp, vunif
+    from pysimed.utils._rcompat import r_str
 
     if ptype not in KNOWN_TYPES:
         warnings.warn(
@@ -47,13 +48,16 @@ def default_function(ptype:       str,
         rate = 1.0 if is_arrival else 10 / (9 * num_servers)
         return lambda: cast(float, vexp(1, rate=rate, stream=stream))
 
+    # R pastes the G maximum and the D time into the function's source, so
+    # they go through as.character (15 digits) and back: 1.8 * 13 is then
+    # 23.4, not 23.400000000000002 (the M rate pastes only num_servers)
     if ptype == 'G':
-        max_ = 2.0 if is_arrival else 1.8 * num_servers
+        max_ = 2.0 if is_arrival else float(r_str(1.8 * num_servers))
         return lambda: cast(float,
                             vunif(1, min_=0.0, max_=max_, stream=stream))
 
     # ptype == 'D':
-    fixed = 1.0 if is_arrival else 0.9 * num_servers
+    fixed = 1.0 if is_arrival else float(r_str(9 / 10 * num_servers))
 
     return lambda: fixed
 

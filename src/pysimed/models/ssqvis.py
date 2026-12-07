@@ -8,6 +8,7 @@ from pysimed.models._helpers import (DeferredBar, interactive,
                                      make_progress_bar)
 from pysimed.models._ssqvis_sim import Process, VisSimulation
 from pysimed.utils._error_checks import validate
+from pysimed.utils._rcompat import r_round, r_signif, r_str
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
 from pysimed.variates._show import parse_show
 
@@ -116,7 +117,7 @@ def ssqvis(maxArrivals:           float = math.inf,
         showSkyline:           if None (default), defers to each individual
                                showSkyline... parameter below; otherwise, an
                                integer from 1 to 7 using a chmod-like octal
-                               component specification: use 1, 2, 4 for
+                               component specification: use 4, 2, 1 for
                                system, queue, and server respectively,
                                summing to indicate the combination
         showSkylineQueue:      if True, includes the number in queue in the
@@ -238,12 +239,12 @@ def ssqvis(maxArrivals:           float = math.inf,
     if showOutput:
         print(f"numArrivals:       {results['numArrivals']}")
         print(f"numDepartures:     {results['numDepartures']}")
-        print(f"simulationEndTime: {results['simulationEndTime']:.4f}")
-        print(f"avgWait:           {results['avgWait']:.4f}")
-        print(f"avgSojourn:        {results['avgSojourn']:.4f}")
-        print(f"avgNumInSystem:    {results['avgNumInSystem']:.4f}")
-        print(f"avgNumInQueue:     {results['avgNumInQueue']:.4f}")
-        print(f"utilization:       {results['utilization']:.4f}")
+        print(f"simulationEndTime: {r_str(r_round(results['simulationEndTime'], 5))}")
+        print(f"avgWait:           {r_str(r_signif(results['avgWait'], 5))}")
+        print(f"avgSojourn:        {r_str(r_signif(results['avgSojourn'], 5))}")
+        print(f"avgNumInSystem:    {r_str(r_signif(results['avgNumInSystem'], 5))}")
+        print(f"avgNumInQueue:     {r_str(r_signif(results['avgNumInQueue'], 5))}")
+        print(f"utilization:       {r_str(r_signif(results['utilization'], 5))}")
 
     wanted = ['numArrivals', 'numDepartures', 'simulationEndTime', 'avgWait',
               'avgSojourn', 'avgNumInSystem', 'avgNumInQueue', 'utilization']

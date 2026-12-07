@@ -17,6 +17,7 @@ from collections.abc import Callable, Generator, Sequence
 from typing import Any, cast
 
 from pysimed.utils._error_checks import validate
+from pysimed.utils._rcompat import r_round, r_signif, r_str
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
 from pysimed.models._defaults import (SimState, resolve_interarrival,
                                       resolve_service)
@@ -130,7 +131,7 @@ def _simulate(num_servers:    int,
     # and a snapshot of the system as of the latest event
     just_dropped = 0                  # the job the latest event rejected
     just_served = 0                   # the job the latest event finished
-    last_shown = 0.0                  # the time of the latest snapshot
+    stopped_at_max_time = False       # the loop ended before an event at max_time
 
     def take_snapshot(final: bool = False) -> MsqFrame:
         ''' Describe the system as it is now (a la R's plotCurrMSQ arguments)
@@ -140,10 +141,10 @@ def _simulate(num_servers:    int,
         Returns:
             the snapshot (MsqFrame)
         '''
-        nonlocal last_shown
-        # a run ended by max_time stops before the next event is processed
-        unprocessed = final and t_current != last_shown
-        last_shown = t_current
+        # a run ended by max_time stops before the next event is processed,
+        # so the final picture shows no job just leaving (comparing times
+        # with the last snapshot failed when only the last was taken)
+        unprocessed = final and stopped_at_max_time
         return MsqFrame(
             time           = t_current,
             curr_system    = tuple(curr_in_system),
@@ -405,7 +406,7 @@ def _simulate(num_servers:    int,
     ############################################################################
     # Main method
     ############################################################################
-    set_sys_state(0, 0)
+    set_sys_state(0.0, 0)         # a float time, as every later time is
 
     # generate initial arrival time, and save the first interarrival to
     # be added below to the list of saved arrivals
@@ -430,6 +431,7 @@ def _simulate(num_servers:    int,
             # update server states to reflect end of simulation state
             for s in range(num_servers):
                 set_svr_state(t_current, nums_per_server[s][-1], s)
+            stopped_at_max_time = True
             break
         just_dropped = just_served = 0
 
@@ -681,18 +683,18 @@ def _print_summary(out: dict[str, Any]) -> None:
         Parameters:
             values: a value for each server
         Returns:
-            the values, 4 decimals each (str)
+            the values to 5 significant digits, as R prints them (str)
         '''
-        return '  '.join(f'{v:.4f}' for v in values)
+        return '  '.join(r_str(r_signif(v, 5)) for v in values)
 
     print(f"numArrivals:       {out['numArrivals']}")
     print(f"numDepartures:     {out['numDepartures']}")
     print(f"numRejections:     {out['numRejections']}")
-    print(f"simulationEndTime: {out['simulationEndTime']:.4f}")
-    print(f"avgWait:           {out['avgWait']:.4f}")
-    print(f"avgSojourn:        {out['avgSojourn']:.4f}")
-    print(f"avgNumInSystem:    {out['avgNumInSystem']:.4f}")
-    print(f"avgNumInQueue:     {out['avgNumInQueue']:.4f}")
+    print(f"simulationEndTime: {r_str(r_round(out['simulationEndTime'], 5))}")
+    print(f"avgWait:           {r_str(r_signif(out['avgWait'], 5))}")
+    print(f"avgSojourn:        {r_str(r_signif(out['avgSojourn'], 5))}")
+    print(f"avgNumInSystem:    {r_str(r_signif(out['avgNumInSystem'], 5))}")
+    print(f"avgNumInQueue:     {r_str(r_signif(out['avgNumInQueue'], 5))}")
     print(f"utilization:       {each(out['utilization'])}")
     print(f"serverShare:       {each(out['serverShare'])}")
 
@@ -752,6 +754,8 @@ def msq(maxArrivals:           float = math.inf,
         'CYC' (cyclic): the first idle server after the most recently engaged
         'RAN' (random): a server chosen at random
         'ORD' (in order): the idle server with the lowest index
+    As in R, a unique prefix of a code will do ('LR', 'C'); case does not
+    matter.
 
     Parameters:
         maxArrivals:           number of arrivals allowed into the system
@@ -796,8 +800,8 @@ def msq(maxArrivals:           float = math.inf,
         showOutput:            print the summary statistics
         animate:               show an animation of the simulation
         showQueue:             show the queue (animation)
-        showSkyline:           skyline plots to show: 1 system, 2 queue,
-                               4 servers, summed (animation)
+        showSkyline:           skyline plots to show: 4 system, 2 queue,
+                               1 servers, summed (animation)
         showSkylineSystem:     show the number in system (animation)
         showSkylineQueue:      show the number in queue (animation)
         showSkylineServer:     show the number of busy servers (animation)
@@ -887,11 +891,16 @@ def msq(maxArrivals:           float = math.inf,
     if max_time == max_arrivals == max_departures == math.inf:
         raise ValueError("at least one of 'maxTime', 'maxArrivals', or "
                          "'maxDepartures' must be < Inf")
-    if not isinstance(serverSelection, str) \
-            or serverSelection.upper() not in SELECTIONS:
+    # as R's match.arg, a unique prefix will do ('LR', 'C'); unlike R, case
+    # does not matter
+    matches = [s for s in SELECTIONS
+               if isinstance(serverSelection, str) and serverSelection
+               and s.startswith(serverSelection.upper())]
+    if len(matches) != 1:
         raise ValueError(f"'serverSelection' must be one of "
-                         f"{', '.join(SELECTIONS)}")
-    server_selection = serverSelection.upper()
+                         f"{', '.join(SELECTIONS)} (or a unique prefix of "
+                         f"one), not {serverSelection!r}")
+    server_selection = matches[0]
 
     save_flags = dict(saveInterarrivalTimes=saveInterarrivalTimes,
                       saveRejected=saveRejected,

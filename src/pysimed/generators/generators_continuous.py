@@ -10,8 +10,8 @@
 #          uniform, weibull_min
 #       (and ncx2, ncf, nct for the non-central chisq, F and t)
 
-from .generators import rng, _generate_uniforms
-from ..utils._error_checks import check_type, check_range
+from .generators import _check_common, _generate_uniforms
+from ..utils._error_checks import validate
 
 ################################################################################
 def vunif(n:          int,
@@ -38,14 +38,12 @@ def vunif(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted U(min_,max_) variates
     '''
-    for _ in [n, stream]:  check_type(_, int)
-    for _ in [min_, max_]: check_type(_, float)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1,                       msg = f"vunif: must generate at least one variate")
-    check_range(max_,   min_ = min_,                    msg = f"vunif: must have min_ <= max_")
-    check_range(stream, min_ = 0,    max_ = max_stream, msg = f"vunif: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    min_ = validate(min_, 'min_', type_=float)
+    max_ = validate(max_, 'max_', type_=float)
+    if min_ >= max_:
+        raise ValueError("'min_' and 'max_' must each be numeric values such "
+                         "that 'min_' < 'max_'")
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -94,14 +92,8 @@ def vexp(n:          int,
         to the generated U(0,1) variates and the inverted exponential variates
         with corresponding rate
     '''
-    for _ in [n, stream]:  check_type(_, int)
-    check_type(rate, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vexp: must generate at least one variate")
-    check_range(rate,   min_ = 0, msg = f"vexp: must have rate > 0", include_min = False)
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vexp: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    rate = validate(rate, 'rate', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -156,18 +148,11 @@ def vbeta(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted beta variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(shape1, float | int)
-    check_type(shape2, float | int)
-    if ncp is not None: check_type(ncp, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vbeta: must generate at least one variate")
-    check_range(shape1, min_ = 0, include_min = False, msg = "vbeta: must have shape1 > 0")
-    check_range(shape2, min_ = 0, include_min = False, msg = "vbeta: must have shape2 > 0")
-    if ncp is not None: check_range(ncp, min_ = 0, msg = "vbeta: must have ncp >= 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vbeta: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    shape1 = validate(shape1, 'shape1', type_=float, min_exclusive=0)
+    shape2 = validate(shape2, 'shape2', type_=float, min_exclusive=0)
+    if ncp is not None:
+        ncp = validate(ncp, 'ncp', type_=float, min_=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -222,15 +207,9 @@ def vcauchy(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted Cauchy variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(location, float | int)
-    check_type(scale, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vcauchy: must generate at least one variate")
-    check_range(scale, min_ = 0, include_min = False, msg = "vcauchy: must have scale > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vcauchy: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    location = validate(location, 'location', type_=float)
+    scale = validate(scale, 'scale', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -279,16 +258,10 @@ def vchisq(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted chi-squared variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(df, float | int)
-    if ncp is not None: check_type(ncp, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vchisq: must generate at least one variate")
-    check_range(df, min_ = 0, include_min = False, msg = "vchisq: must have df > 0")
-    if ncp is not None: check_range(ncp, min_ = 0, msg = "vchisq: must have ncp >= 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vchisq: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    df = validate(df, 'df', type_=float, min_exclusive=0)
+    if ncp is not None:
+        ncp = validate(ncp, 'ncp', type_=float, min_=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -339,18 +312,11 @@ def vfd(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted F variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(df1, float | int)
-    check_type(df2, float | int)
-    if ncp is not None: check_type(ncp, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vfd: must generate at least one variate")
-    check_range(df1, min_ = 0, include_min = False, msg = "vfd: must have df1 > 0")
-    check_range(df2, min_ = 0, include_min = False, msg = "vfd: must have df2 > 0")
-    if ncp is not None: check_range(ncp, min_ = 0, msg = "vfd: must have ncp >= 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vfd: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    df1 = validate(df1, 'df1', type_=float, min_exclusive=0)
+    df2 = validate(df2, 'df2', type_=float, min_exclusive=0)
+    if ncp is not None:
+        ncp = validate(ncp, 'ncp', type_=float, min_=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -401,22 +367,16 @@ def vgamma(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted gamma variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(shape, float | int)
-    if rate is not None: check_type(rate, float | int)
-    if scale is not None: check_type(scale, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vgamma: must generate at least one variate")
-    check_range(shape, min_ = 0, include_min = False, msg = "vgamma: must have shape > 0")
-    if rate is not None: check_range(rate, min_ = 0, include_min = False, msg = "vgamma: must have rate > 0")
-    if scale is not None: check_range(scale, min_ = 0, include_min = False, msg = "vgamma: must have scale > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vgamma: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    shape = validate(shape, 'shape', type_=float, min_exclusive=0)
+    if rate is not None:
+        rate = validate(rate, 'rate', type_=float, min_exclusive=0)
+    if scale is not None:
+        scale = validate(scale, 'scale', type_=float, min_exclusive=0)
 
     # as in R, rate and scale are alternatives (and must agree if both given)
     if rate is not None and scale is not None and rate != 1 / scale:
-        raise ValueError("vgamma: specify 'rate' or 'scale' but not both")
+        raise ValueError("specify 'rate' or 'scale' but not both")
     if scale is None: scale = 1.0 if rate is None else 1 / rate
 
     # generate the scalar or list of U(0,1) variates for inverting
@@ -466,15 +426,9 @@ def vlnorm(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted lognormal variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(meanlog, float | int)
-    check_type(sdlog, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vlnorm: must generate at least one variate")
-    check_range(sdlog, min_ = 0, include_min = False, msg = "vlnorm: must have sdlog > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vlnorm: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    meanlog = validate(meanlog, 'meanlog', type_=float)
+    sdlog = validate(sdlog, 'sdlog', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -527,15 +481,9 @@ def vlogis(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted logistic variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(location, float | int)
-    check_type(scale, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vlogis: must generate at least one variate")
-    check_range(scale, min_ = 0, include_min = False, msg = "vlogis: must have scale > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vlogis: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    location = validate(location, 'location', type_=float)
+    scale = validate(scale, 'scale', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -582,15 +530,9 @@ def vnorm(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted normal variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(mean, float | int)
-    check_type(sd, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vnorm: must generate at least one variate")
-    check_range(sd, min_ = 0, include_min = False, msg = "vnorm: must have sd > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vnorm: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    mean = validate(mean, 'mean', type_=float)
+    sd = validate(sd, 'sd', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -638,16 +580,10 @@ def vt(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted Student's t variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(df, float | int)
-    if ncp is not None: check_type(ncp, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vt: must generate at least one variate")
-    check_range(df, min_ = 0, include_min = False, msg = "vt: must have df > 0")
-    if ncp is not None: check_range(ncp, min_ = -37.62, max_ = 37.62, msg = "vt: must have -37.62 <= ncp <= 37.62")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vt: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    df = validate(df, 'df', type_=float, min_exclusive=0)
+    if ncp is not None:
+        ncp = validate(ncp, 'ncp', type_=float, min_=-37.62, max_=37.62)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)
@@ -697,16 +633,9 @@ def vweibull(n:          int,
         a dictionary with keys "u" and "x" whose values are lists corresponding
         to the generated U(0,1) variates and the inverted Weibull variates
     '''
-    check_type(n, int); check_type(stream, int)
-    check_type(shape, float | int)
-    check_type(scale, float | int)
-    for _ in [antithetic, asDict]: check_type(_, bool)
-
-    max_stream = rng.num_streams() - 1
-    check_range(n,      min_ = 1, msg = f"vweibull: must generate at least one variate")
-    check_range(shape, min_ = 0, include_min = False, msg = "vweibull: must have shape > 0")
-    check_range(scale, min_ = 0, include_min = False, msg = "vweibull: must have scale > 0")
-    check_range(stream, min_ = 0, max_ = max_stream, msg = f"vweibull: stream must be in [0,{max_stream}]")
+    n, stream = _check_common(n, stream, antithetic, asDict)
+    shape = validate(shape, 'shape', type_=float, min_exclusive=0)
+    scale = validate(scale, 'scale', type_=float, min_exclusive=0)
 
     # generate the scalar or list of U(0,1) variates for inverting
     u: float | list[float] = _generate_uniforms(n, stream, antithetic)

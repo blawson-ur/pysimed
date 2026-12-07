@@ -642,3 +642,18 @@ def test_the_finished_job_does_not_touch_a_server_or_the_arrowhead(
     assert left >= servers_right + 1                 # clear of the servers
     assert right <= 193.2 - 2.2 - 2                  # clear of the arrowhead
     scene.close()
+
+
+################################################################################
+@pytest.mark.parametrize('case', CASES, ids=[c['name'] for c in CASES])
+def test_final_frame_is_the_same_with_only_the_last(case: dict[str, Any]
+                                                    ) -> None:
+    ''' plotDelay = 0 (frames='last') shows the job that just left or was
+    rejected, as R's final picture and the stepped animation do; a run
+    ended by maxTime shows none in either mode'''
+    every, _ = collect(simulate(case, 'all'))
+    only, _ = collect(simulate(case, 'last'))
+    assert len(only) == 1
+    keys = ('time', 'new_served', 'new_dropped', 'curr_system', 'end_of_sim')
+    assert ({k: getattr(only[0], k) for k in keys}
+            == {k: getattr(every[-1], k) for k in keys})

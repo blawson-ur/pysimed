@@ -13,7 +13,11 @@ Where the Python port differs from the R code, and why.
   quantile (checked against the Poisson-mixture distribution function): by
   about 1e-7 in relative terms in the body of the distribution, and up to
   8e-4 in the far tail (`ifd` at u = 1 - 1e-6). The port gets them from scipy,
-  which is exact there, so the two differ by those amounts.
+  which is exact there, so the two differ by those amounts. `it` with `ncp`
+  differs more in the lower tail: in relative terms 1e-8 at u = 1e-6, 3e-5 at
+  u = 1e-9 and 3e-3 at u = 1e-11 (for `qt(u, 5, 3)`). `ichisq` and `vchisq`
+  with an explicit `ncp` (0 included) differ from R by about 5e-14 in the
+  body and up to 6e-6 at u = 1 - 1e-12.
 - `checkQuants`: R's error message names `q1` twice ("'x' must be less than
   'x'"); the port names both arguments.
 - `igamma`: when `rate` is given, R labels the title's beta with `scale`, but
@@ -28,7 +32,10 @@ Where the Python port differs from the R code, and why.
 - `quantileTPS`: R overwrites the last cumulative time with `times[nt]`, which
   is the observation period only when the first time is 0; the port uses the
   period itself. Probabilities outside [0, 1] raise an error (R returns `NA`).
-  The result is a dict keyed by label (`'25%'`) in place of a named vector.
+  The result is a dict keyed by label (`'25%'`) in place of a named vector;
+  the labels are R's names (`100 * p` to 15 significant digits, then `%`).
+  A repeated probability raises an error, since a dict cannot hold a label
+  twice (R returns both, though only the first can be reached by name).
 - `msq`: R 2.1.0 fixed the sojourn statistics (earlier versions took the wait
   plus service of the first jobs *started*, not those that *departed*), and
   the port follows 2.1.0: completed jobs only (found, as in R, by `start +
@@ -41,8 +48,9 @@ Where the Python port differs from the R code, and why.
 - `ssq`: R 2.1.0 fixed the zero-departure `avgSojourn` and the sojourn
   statistics, and the port follows 2.1.0 (completed jobs only, `numRejections`,
   the per-job lists, `NaN` for an average over no departures). For a run ended
-  by `maxTime`, R's `numInSystemN` comes up one entry short of `numInSystemT`
-  (a lazily evaluated argument, as in `msq`); the port keeps them equal.
+  by `maxTime`, R's `numInSystemN`, `numInQueueN` and `serverStatusN` each
+  come up one entry short of their times (a lazily evaluated argument, as in
+  `msq`); the port keeps each series as long as its times.
 - `msq`: R's per-server status series (`serverStatusT`/`N`) begin with a
   duplicate (0, 0) point; the port has a single one. For a run ended by `maxTime`, R's
   `numInSystemN` and `numInQueueN` come out one entry shorter than their times
@@ -77,6 +85,15 @@ Where the Python port differs from the R code, and why.
 - The generators' `asDict` argument (returns the uniforms with the variates, for
   visualizing inversion) corresponds to `asList` in R's simEd; a Python dict
   is returned in place of an R list.
+
+## Discrete quantiles (`ibinom`, `igeom`, `inbinom`, `ipois` and their `v*` generators)
+- The quantile function is R's: R lowers p by a relative fuzz of
+  8 * DBL_EPSILON before searching, so a `u` at (or up to 8 ulps above) a
+  jump F(k) gives k, and `qgeom` is R's closed form. The geometric agrees
+  with R everywhere; for the others, a `u` within a few ulps of R's switch
+  point (within about 80 for `binom(1000, 0.5)` far in its tails) can still
+  give a value one apart from R's, since scipy's distribution functions and
+  R's differ in their last bits there. A drawn `u` is never that close.
 
 ## Discrete i* functions (`ibinom`)
 - With many `u` values R's final-only plot is incomplete: it jumps straight to
@@ -115,10 +132,17 @@ Where the Python port differs from the R code, and why.
 - `ncp` must be non-negative for `ibeta` and `ifd`; R has no check there and
   returns `NaN`. (`ichisq` and `it` check it, as in R.)
 - scipy has no noncentral beta; it is built from the noncentral F, and agrees
-  with R's `dbeta`/`pbeta`/`qbeta` with `ncp` (to about 1e-7; `it` with `ncp`
-  differs from R only in tail probabilities below 1e-14).
+  with R's `dbeta`/`pbeta`/`qbeta` with `ncp` to about 1e-7 (the quantiles
+  of `it` with `ncp` differ more in the lower tail; see "Bugs fixed in the
+  port").
 - `igamma`: `rate` and `scale` are alternatives, as in R (both must agree,
   tested exactly as R does: `rate != 1 / scale`).
+- `it` (central): far in the tails, where scipy's quantile is wrong (+inf for
+  `df = 5` at `u = 1e-300`, a false plateau of -4.7e153 for `df = 0.5`), the
+  tail expansion F(t) = K |t|^-df / df, exact to double precision there, is
+  used instead, giving R's values. R's own `qt` is slightly off at the very
+  extremes (about 1e-5 relative for `df = 2.5` at `u = 1e-300`, and for
+  `df = 0.5` at `u = 1 - 1e-12`); those are not reproduced.
 - R stops with "need finite 'ylim' values" when the density is infinite at a
   plotted limit (e.g., `igamma(shape = 0.5)` or `ibeta` with shapes below 1,
   whose default or chosen quantile is 0 or 1); the port raises a `ValueError`
@@ -207,6 +231,9 @@ Where the Python port differs from the R code, and why.
   R's, with the top pane and the queue stretched to R's pixel proportions.
 - Not provided: custom interarrival and service functions, `maxInSystem` and
   the `D` type (as in R's `ssqvis`), and `jobImage` (warns and is ignored).
+- New `showProgress` (default `True`), as in `ssq` and `msq`: a progress bar
+  while the simulation runs to its end (after `e` or a jump, or with
+  `plotDelay=0`); R's `ssqvis` has no such argument.
 
 ## Different mechanism, same intent
 - `respectLayout` becomes `axes=`: pass one Axes per plot shown.
@@ -220,7 +247,13 @@ Where the Python port differs from the R code, and why.
   reproducible after `set_seed`); R uses `runif(1)` from its own generator.
 - R color names (`red3`, `grey`, `gray50`, ...) are translated for matplotlib.
 - Histogram breaks reproduce R's `hist` rules (`fd`, then `scott`, then
-  `sturges`, with `pretty()` break points) so plots look familiar.
+  `sturges`, with `pretty()` break points) so plots look familiar; the class
+  counts are R 4.6's `nclass.FD` (on the data rounded to 5 significant
+  digits) and `nclass.scott`.
+- The printed summary of `ssq`, `msq` and `ssqvis` has R's digits
+  (`signif(x, 5)`, and the end time `round(t, 5)`, written as R's `paste`
+  writes them), as `name: value` lines on standard output; R's `message`
+  writes `$name [1] value` to standard error.
 - `plot_delay > 5` warns through `warnings` instead of `message`.
 
 ## Not yet ported
@@ -248,6 +281,9 @@ Where the Python port differs from the R code, and why.
   port refused a float for `lehmer` and the seeds).
 - R's `checkVal` has a `define` argument that is passed at some call sites
   but never reaches the message; the port has no equivalent.
+- `msq`'s `serverSelection` takes a unique prefix of a code (`'LR'`, `'C'`),
+  as R's `match.arg` does, but in either case (R's is case-sensitive, so it
+  refuses `"lru"`).
 
 ## State-aware interarrival and service functions (`ssq`, `msq`)
 - As in R 2.1.0, a user's function may take parameters named `time` (or `t`),
@@ -259,6 +295,9 @@ Where the Python port differs from the R code, and why.
 - An unsupported required parameter, or two names for one quantity, raises a
   `TypeError` (R uses `stop`). A positional-only parameter cannot be matched
   by name, so it is treated as unsupported.
+- An `interarrivalFcn` or `serviceFcn` that is not a function raises a
+  `TypeError`; R checks `typeof(...) != "closure"` and silently uses the
+  default distribution instead.
 - R guesses the queue notation ("M", "G", "D") by reading the first line of
   the function's source; pysimed does not read source, so a long one-line
   function cannot make it fail (see the R bug log).
@@ -326,8 +365,6 @@ Where the Python port differs from the R code, and why.
   dashed averages are drawn.
 - The queue title closes its parenthesis when only `maxInSystem` is finite
   (`M / M / 1  (K = 4)`); R leaves it open.
-- `maxEventsPerSkyline` sets how many events the skyline shows (R accepts it
-  but does not use it).
 - Not provided: `plotQueueFcn`, `plotSkylineFcn` and `respectLayout` (use
   matplotlib directly for other drawings), and `jobImage`, which warns and is
   ignored.
@@ -373,9 +410,11 @@ Where the Python port differs from the R code, and why.
 ## `sample`, `craps` and `galileo`
 - `sample` has `stream` default 0 and no `NULL` (R's `NULL` calls
   `base::sample`, with base R's generator), as for the `v*` generators: the
-  variates always come from a stream (0 to 127, R's 1 to 100). `antithetic`
-  therefore always applies. Under `BENCHMARK=TRUE` its results equal R's for
-  the same seed and stream (R's stream k is k - 1 here).
+  variates always come from a stream (0 to 127; R has 25, numbered 1 to 25,
+  though its help says 1 to 100). `antithetic` therefore always applies.
+  Under `BENCHMARK=TRUE` the streams are R's, so a stream is 0 to 24 there,
+  and the results equal R's for the same seed and stream (R's stream k is
+  k - 1 here).
 - `sample`'s `x` is a positive whole number (the items 1..x), any other single
   number or a string (the one item), or a list, tuple, range, 1-D array or
   dict; there are no R data frames (a DataFrame is refused). An array in

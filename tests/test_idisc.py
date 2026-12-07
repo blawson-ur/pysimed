@@ -88,3 +88,12 @@ def test_missing_required_argument(name: str) -> None:
     with pytest.raises(TypeError, match='missing required'):
         getattr(pysimed, name)(0.5, plot=False)
 
+
+
+################################################################################
+def test_nan_u_is_refused() -> None:
+    ''' A NaN u would become a garbage integer (0, or INT_MIN on x86)'''
+    with pytest.raises(ValueError, match='NaN'):
+        pysimed.ipois([0.5, float('nan')], lambda_=2, plot=False)
+    with pytest.raises(ValueError, match='NaN'):
+        pysimed.ibinom([float('nan'), 0.5], size=5, prob=0.3, plot=False)

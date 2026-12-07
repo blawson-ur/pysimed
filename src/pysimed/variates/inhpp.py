@@ -11,7 +11,7 @@ import numpy as np
 
 from pysimed.utils._api import public
 from pysimed.utils._error_checks import check_color, is_num, validate
-from pysimed.utils._rcompat import r_color
+from pysimed.utils._rcompat import r_color, r_round, r_str
 from pysimed.utils._sentinels import CURRENT_STATE, Seed
 from pysimed.variates._pwl import (MAX_REALIZATIONS, PwlIntensity,
                                    previous_colors)
@@ -359,7 +359,7 @@ def iNHPP(intensityFcn:    Any = TRAPEZOID,
     # the header: the subtitle changes with the step; with the inversion plot
     # first, the label of the latest inversion needs room above it
     longest = (f'realization {numRealizations} of {numRealizations}:   '
-               f'expected events: {round(total, 2):g}   realized events: '
+               f'expected events: {r_str(r_round(total, 2))}   realized events: '
                f'{max(N)} of {max(N)}')
     figsize = FIGSIZES.get(len(shown), FIGSIZES[1])
     header = min(11.5, 0.95 * figsize[0] * 72 / (0.62 * len(longest)))
@@ -380,7 +380,7 @@ def iNHPP(intensityFcn:    Any = TRAPEZOID,
         '''
         return (f'realization {r + 1} of {numRealizations}:   '
                 if numRealizations > 1 else '') \
-            + f'expected events: {round(total, 2):g}   ' \
+            + f'expected events: {r_str(r_round(total, 2))}   ' \
               f'realized events: {j} of {N[r]}'
 
     def frame(i: int) -> NhppState:
