@@ -876,12 +876,14 @@ def msq(maxArrivals:           float = math.inf,
     # ----- check the arguments -----------------------------------------------
     if seed is not CURRENT_STATE:
         seed = validate(seed, 'seed', type_=int, min_=1, allow_none=True)
+
     max_time        = validate(maxTime,             'maxTime',             type_=float, min_exclusive=0,  allow_inf=True)
     num_servers     = validate(numServers,          'numServers',          type_=int,   min_=1,           max_=MAX_SERVERS)
     max_arrivals    = validate(maxArrivals,         'maxArrivals',         type_=int,   min_=1,           allow_inf=True)
     max_departures  = validate(maxDepartures,       'maxDepartures',       type_=int,   min_=1,           allow_inf=True)
     max_in_system   = validate(maxInSystem,         'maxInSystem',         type_=int,   min_=num_servers, allow_inf=True)
     max_per_skyline = validate(maxEventsPerSkyline, 'maxEventsPerSkyline', type_=int,   min_=1)
+
     if max_time == max_arrivals == max_departures == math.inf:
         raise ValueError("at least one of 'maxTime', 'maxArrivals', or "
                          "'maxDepartures' must be < Inf")
@@ -890,6 +892,7 @@ def msq(maxArrivals:           float = math.inf,
         raise ValueError(f"'serverSelection' must be one of "
                          f"{', '.join(SELECTIONS)}")
     server_selection = serverSelection.upper()
+
     save_flags = dict(saveInterarrivalTimes=saveInterarrivalTimes,
                       saveRejected=saveRejected,
                       saveStartTimes=saveStartTimes,
@@ -902,9 +905,11 @@ def msq(maxArrivals:           float = math.inf,
     flags = dict(saveAllStats=saveAllStats, **save_flags,
                  showOutput=showOutput, showTitle=showTitle,
                  animate=animate)
+
     for name, flag in flags.items():
         validate(flag, name, type_=bool)
     validate(showProgress, 'showProgress', type_=bool)
+
     for name, option in dict(showQueue=showQueue,
                              showSkylineSystem=showSkylineSystem,
                              showSkylineQueue=showSkylineQueue,
@@ -912,10 +917,12 @@ def msq(maxArrivals:           float = math.inf,
         validate(option, name, type_=bool, allow_none=True)
     validate(showSkyline, 'showSkyline', type_=int, min_=1, max_=7,
              allow_none=True)
+
     for name, fcn in (('plotQueueFcn', plotQueueFcn),
                       ('plotSkylineFcn', plotSkylineFcn)):
         if fcn is not None and not callable(fcn):
             raise TypeError(f"'{name}' must be a function")
+
     if jobImage is not None and not (
             isinstance(jobImage, str) or (isinstance(jobImage, (list, tuple))
             and all(isinstance(j, str) for j in jobImage))):

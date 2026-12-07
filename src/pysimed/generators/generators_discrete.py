@@ -135,20 +135,25 @@ def vnbinom(n:          int,
     ''' variate generator for the negative binomial distribution
     Parameters:
         n:          number of observations
-        size:       target number of successes, or dispersion parameter (positive, need not be an integer)
+        size:       target number of successes, or dispersion parameter
+            (positive, need not be an integer)
         prob:       probability of success on each trial (0 < prob < 1)
-        mu:         alternative parameterization via mean (positive), in place of prob
+        mu:         alternative parameterization via mean (positive), in place
+            of prob
         stream:     an integer in [0,127] indicating the rng stream to use
         antithetic: if False (default), inverts u = U(0,1) variate(s);
             otherwise, uses 1 - u
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted negative binomial(size,prob or mu) variates
+            variates, and "x" is a list of inverted negative binomial(size,prob or
+            mu) variates
     Returns:
-        a single generated negative binomial variate, or a list of such variates, or
+        a single generated negative binomial variate, or a list of such
+        variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
-        to the generated U(0,1) variates and the inverted negative binomial variates
+        to the generated U(0,1) variates and the inverted negative binomial
+        variates
     '''
     check_type(n, int); check_type(stream, int)
     check_type(size, float | int)
@@ -199,7 +204,8 @@ def vpois(n:          int,
     ''' variate generator for the Poisson distribution
     Parameters:
         n:          number of observations
-        lambda_:    rate (the mean) of the distribution, positive (R's lambda, a Python keyword)
+        lambda_:    rate (the mean) of the distribution, positive (R's lambda,
+            a Python keyword)
         stream:     an integer in [0,127] indicating the rng stream to use
         antithetic: if False (default), inverts u = U(0,1) variate(s);
             otherwise, uses 1 - u

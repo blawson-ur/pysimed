@@ -149,7 +149,8 @@ def vbeta(n:          int,
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted beta(shape1,shape2[,ncp]) variates
+            variates, and "x" is a list of inverted beta(shape1,shape2[,ncp])
+            variates
     Returns:
         a single generated beta variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -214,7 +215,8 @@ def vcauchy(n:          int,
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted Cauchy(location,scale) variates
+            variates, and "x" is a list of inverted Cauchy(location,scale)
+            variates
     Returns:
         a single generated Cauchy variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -262,14 +264,16 @@ def vchisq(n:          int,
     Parameters:
         n:          number of observations
         df:         degrees of freedom (positive, but can be non-integer)
-        ncp:        non-centrality parameter (>= 0); omit for the central chi-squared
+        ncp:        non-centrality parameter (>= 0); omit for the central
+            chi-squared
         stream:     an integer in [0,127] indicating the rng stream to use
         antithetic: if False (default), inverts u = U(0,1) variate(s);
             otherwise, uses 1 - u
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted chi-squared(df[,ncp]) variates
+            variates, and "x" is a list of inverted chi-squared(df[,ncp])
+            variates
     Returns:
         a single generated chi-squared variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -455,7 +459,8 @@ def vlnorm(n:          int,
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted lognormal(meanlog,sdlog) variates
+            variates, and "x" is a list of inverted lognormal(meanlog,sdlog)
+            variates
     Returns:
         a single generated lognormal variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -515,7 +520,8 @@ def vlogis(n:          int,
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted logistic(location,scale) variates
+            variates, and "x" is a list of inverted logistic(location,scale)
+            variates
     Returns:
         a single generated logistic variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -618,7 +624,8 @@ def vt(n:          int,
     Parameters:
         n:          number of observations
         df:         degrees of freedom (positive)
-        ncp:        non-centrality parameter, in [-37.62, 37.62]; omit for the central t
+        ncp:        non-centrality parameter, in [-37.62, 37.62]; omit for
+            the central t
         stream:     an integer in [0,127] indicating the rng stream to use
         antithetic: if False (default), inverts u = U(0,1) variate(s);
             otherwise, uses 1 - u
@@ -683,7 +690,8 @@ def vweibull(n:          int,
         asDict:     if False (default) return only the generated random
             variates; otherwise, return a dictionary with components suitable
             for visualizing inversion: "u" is a list of generated U(0,1)
-            variates, and "x" is a list of inverted Weibull(shape,scale) variates
+            variates, and "x" is a list of inverted Weibull(shape,scale)
+            variates
     Returns:
         a single generated Weibull variate, or a list of such variates, or
         a dictionary with keys "u" and "x" whose values are lists corresponding
@@ -707,7 +715,8 @@ def vweibull(n:          int,
     # it takes about 0.3 s, which seeding and drawing U(0,1) values don't need
     from scipy.stats import weibull_min
 
-    # use scipy.stat's weibull_min.ppf (percent point function) a la R's qweibull:
+    # use scipy.stat's weibull_min.ppf (percent point function) a la R's
+    # qweibull:
     # https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.weibull_min.html
     #
     # NB: if u is scalar, numpy's tolist() defaults to float

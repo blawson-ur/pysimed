@@ -19,8 +19,8 @@ def oBatch(y:          Sequence[float] | None = None,
         confidence intervals for statistical functionals constructed using data
         from a stationary time series
     Parameters:
-        y:  a numeric Sequence of 10 or more observations, in the order generated
-            (e.g., wait times from ssq or msq)
+        y:  a numeric Sequence of 10 or more observations, in the order
+            generated (e.g., wait times from ssq or msq)
         theta: the measure of performance: np.mean (default) or np.quantile.
             May be given as a function or as a string ("mean" or "quantile").
             Currently handles np.mean and np.quantile only.

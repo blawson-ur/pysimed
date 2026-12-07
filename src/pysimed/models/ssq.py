@@ -26,7 +26,7 @@ def _get_next_event_type(calendar: dict[CalendarEnum,
     ''' (private) function to return the type of minimum-time event in the
         two-entry queue calendar
     Parameters:
-        calendar: dictionary of the form {ARRIVAL:[1.23,OPEN], SERVER:[1.39,BUSY]}
+        calendar: dict of the form {ARRIVAL:[1.23,OPEN], SERVER:[1.39,BUSY]}
     Returns:
         the type of the minimum-time event, either ARRIVAL or SERVER (both
         members of CalendarEnum); an arrival wins a tie
@@ -42,7 +42,7 @@ def _get_next_event_type(calendar: dict[CalendarEnum,
 
 
 ################################################################################
-# type-hint note:             Callable[[SimState], float]: one SimState arg, float return
+# type-hint note: Callable[[SimState], float]: one SimState arg, float return
 ################################################################################
 def _simulate(ia_fcn:         Callable[[SimState], float],
               svc_fcn:        Callable[[SimState], float],
@@ -94,7 +94,7 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
         "service_times"      : [],   # service times of all jobs that started
         "sojourn_times"      : []    # sojourn times of all jobs that started
     }
-    currently_in_system: deque[float] = deque()  # arrival times of jobs now in system
+    currently_in_system: deque[float] = deque()  # arr times of jobs now in sys
 
     t_current      = 0.0
     num_in_system  = 0
@@ -103,12 +103,12 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
     num_rejections = 0
     shown          = 0               # progress shown so far, out of 1000
 
-    times: list[float]                = [0.0]  # for time-persistent stats
-    nums_in_system_series: list[int]  = [0]    # for time-persistent stats
-    nums_in_queue_series: list[int]   = [0]    # for time-persistent stats
-    server_status_values: list[int]   = [0]    # for time-persistent stats
-    server_t: list[float]             = [0.0]  # times of server status changes
-    server_n: list[int]               = [0]    # and the status (1 busy, 0 idle)
+    times: list[float]                = [0.0] # for time-persistent stats
+    nums_in_system_series: list[int]  = [0]   # for time-persistent stats
+    nums_in_queue_series: list[int]   = [0]   # for time-persistent stats
+    server_status_values: list[int]   = [0]   # for time-persistent stats
+    server_t: list[float]             = [0.0] # times of server status changes
+    server_n: list[int]               = [0]   # and status (1 busy, 0 idle)
 
     # for the animation: the service time last drawn and the latest event, and
     # a snapshot of the system as of the latest event
@@ -246,7 +246,7 @@ def _simulate(ia_fcn:         Callable[[SimState], float],
             currently_in_system.popleft()
 
             if num_in_system > 0:
-                # waiting customer in queue, so schedule next completion of service
+                # waiting customer in queue, so schedule next comp of service
                 assert(calendar[SERVER][STATUS] == BUSY)
                 sim_state = SimState(t_current, num_in_system,
                                      max(0, num_in_system - 1), num_rejections)
@@ -768,10 +768,10 @@ def ssq(maxArrivals:           float = math.inf,
     if seed is not CURRENT_STATE:
         seed = validate(seed, 'seed', type_=int, min_=1, allow_none=True)
 
-    max_time        = validate(maxTime,             'maxTime',             type_=float, min_exclusive=0, allow_inf=True)
-    max_arrivals    = validate(maxArrivals,         'maxArrivals',         type_=int,   min_=1,          allow_inf=True)
-    max_departures  = validate(maxDepartures,       'maxDepartures',       type_=int,   min_=1,          allow_inf=True)
-    max_in_system   = validate(maxInSystem,         'maxInSystem',         type_=int,   min_=1,          allow_inf=True)
+    max_time       = validate(maxTime,       'maxTime',       type_=float, min_exclusive=0, allow_inf=True)
+    max_arrivals   = validate(maxArrivals,   'maxArrivals',   type_=int,   min_=1,          allow_inf=True)
+    max_departures = validate(maxDepartures, 'maxDepartures', type_=int,   min_=1,          allow_inf=True)
+    max_in_system  = validate(maxInSystem,   'maxInSystem',   type_=int,   min_=1,          allow_inf=True)
 
     if max_time == max_arrivals == max_departures == math.inf:
         raise ValueError("at least one of 'maxTime', 'maxArrivals', or 'maxDepartures' must be < Inf")
@@ -804,8 +804,9 @@ def ssq(maxArrivals:           float = math.inf,
     if serviceFcn is not None and not callable(serviceFcn):
         raise TypeError("'serviceFcn' must be a callable function")
     
-    # the resolve* functions return a tuple of the function and its notation (M,G,D),
-    # the latter for animation display;  note that resolve_service is also used by msq
+    # the resolve* functions return a tuple of the function and its notation
+    # (M,G,D), the latter for animation display;  note that resolve_service is
+    # also used by msq
     ia_fcn, ia_notation  = resolve_interarrival(interarrivalFcn, interarrivalType)
     svc_fcn,svc_notation = resolve_service(serviceFcn, serviceType, num_servers=1)[0]
 
