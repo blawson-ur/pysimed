@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from pysimed import lehmer
-from pysimed.rng.lehmer import _lehmer_period
+from pysimed.demos.lehmer import _lehmer_period
 
 
 def test_default_full_period() -> None:

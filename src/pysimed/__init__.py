@@ -3,7 +3,7 @@ from typing import Any
 
 from pysimed.utils._sentinels import CURRENT_STATE
 from pysimed.models import msq, ssq, ssqvis
-from pysimed.rng.lehmer import lehmer
+from pysimed.demos.lehmer import lehmer
 from pysimed.stats import meanTPS, quantileTPS, sdTPS
 from pysimed.utils.oBatch import oBatch
 from pysimed.variates import (InversionResult, NhppResult, iNHPP, ibeta,

@@ -235,8 +235,8 @@ def lehmer(a:         int = 13,
 
     if animate:
         # matplotlib is imported only when a visualization is requested
-        from pysimed.viz.panels import (CycleClockPanel, EquationPanel,
-                                        NumberLinePanel)
+        from pysimed.demos._cycle_clock import CycleClockPanel
+        from pysimed.viz.panels import EquationPanel, NumberLinePanel
         from pysimed.viz.player import Player
         from pysimed.viz.scene import Scene
 
