@@ -204,3 +204,34 @@ def test_lehmer_has_no_step_counter(monkeypatch: pytest.MonkeyPatch) -> None:
     lehmer(plotDelay=-1)
     assert seen[0].i == 3 and seen[0]._counter.get_text() == ''
     plt.close('all')
+
+
+################################################################################
+def test_own_artists_stay_at_or_below_zorder_5() -> None:
+    ''' The README and the i* docs tell users to draw with a zorder above 5
+    to be on top; that holds only while the plots' own artists stay at 5 or
+    below'''
+    import matplotlib.axis
+
+    import pysimed
+    for vals in (pysimed.inorm([0.1, 0.5, 0.9], 10, 2, show=7),
+                 pysimed.ibinom([0.1, 0.5, 0.9], size=7, prob=0.4, show=7)):
+        for ax in (vals.ax_cdf, vals.ax_pdf, vals.ax_ecdf):
+            # the axis lines themselves are set to 10 on purpose, to stay on
+            # top; they are not plotted lines
+            assert max(a.get_zorder() for a in ax.get_children()
+                       if not isinstance(a, matplotlib.axis.Axis)) <= 5
+
+
+################################################################################
+def test_nhpp_artists_stay_below_zorder_10() -> None:
+    ''' The README tells users that zorder=10 puts their lines on top of
+    any of pysimed's plotted lines and points, iNHPP's included'''
+    import matplotlib.axis
+
+    import pysimed
+    res = pysimed.iNHPP(seed=8675309, plotDelay=0)
+    for ax in (res.ax_if, res.ax_inversion, res.ax_realization):
+        if ax is not None:
+            assert max(a.get_zorder() for a in ax.get_children()
+                       if not isinstance(a, matplotlib.axis.Axis)) < 10

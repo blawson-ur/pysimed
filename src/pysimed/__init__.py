@@ -29,7 +29,7 @@ __all__ = ['CURRENT_STATE', 'InversionResult', 'NhppResult', 'iNHPP', 'ibeta',
            'iweibull', 'lehmer', 'meanTPS', 'msq', 'oBatch', 'quantileTPS',
            'sdTPS', 'ssq', 'ssqvis',
            *_DATASETS, *_MONTECARLO, *_GENERATORS]
-__version__ = '0.1.0'
+__version__ = '0.1.1'
 
 
 ################################################################################

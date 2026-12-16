@@ -111,7 +111,11 @@ def example_lines(name:     str,
         ('vals.fig is not None', 'True'),
         ('# the result also holds the plots drawn (ax_cdf, ax_pdf for the '
          + pxf + ', ax_ecdf), in data units, so you can draw on them', None),
-        ("_ = vals.ax_cdf.axhline(0.5, color='gray', linestyle=':')", ''),
+        ("# give what you draw a zorder above 5 (the plots' own lines and",
+         None),
+        ('# points use up to 5), or it can be hidden beneath them', None),
+        ("_ = vals.ax_cdf.axhline(0.5, color='gray', linestyle=':', "
+         'zorder=10)', ''),
         ('# draw into your own axes (one per plot shown)', None),
         ('import matplotlib.pyplot as plt', ''),
         ('fig, axs = plt.subplots(1, 3)', ''),

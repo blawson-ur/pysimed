@@ -9,42 +9,34 @@ simulation details of a single-server queue model, (b) a Lehmer
 random-number generator, (c) generation of a non-homogeneous Poisson
 process via inversion, and (d) random variate generation for various
 discrete and continuous distributions; and functions to compute
-time-persistent statistics. The package also contains two queueing data
-sets (one fabricated, one real-world) to facilitate input modeling.
+time-persistent statistics. The package also contains an implementation of
+the overlapping batches technique (Su et al., 2024) for constructing
+general purpose confidence intervals, even in the presence of correlated
+data.  The package also contains two queueing data sets (one fabricated, one
+real-world) to facilitate input modeling.
 
 pysimed is a Python port of the R package
-[simEd](https://CRAN.R-project.org/package=simEd); the R package's
-acceptance-rejection (`accrej`) and thinning (`thinning`) visualizations
-are not yet included.
+[simEd](https://CRAN.R-project.org/package=simEd). As of this version, the R
+package's acceptance-rejection (`accrej`) and thinning (`thinning`)
+visualizations are not yet included.
 
 ## Example
 
-This is an example showing use of the `ssq` function in our package to
-simulate a simple M/M/1 queue, passing in a custom exponential
-interarrival function defined using our `vexp` variate generator, and
-then plotting the number in the system across time, with superimposed
-time-averaged statistics computed using `meanTPS` and `sdTPS`:
+The following example demonstrates use of the `ssq` function, which simulates
+an M/M/1 queue with arrival rate λ = 1 and service rate μ = 10/9.    In this way, a
+user can begin to experiment with a queueing model immediately, focusing on
+higher-level simulation concepts like the impact of number of replications or
+choice of initial seed.
 
 ```python
-import matplotlib.pyplot as plt
-from pysimed import meanTPS, sdTPS, ssq, vexp
+from pysimed import ssq
 
-def myArrFcn():
-    return vexp(1, rate=1 / 0.95, stream=0)
-
-output = ssq(maxArrivals=100, seed=8675309, interarrivalFcn=myArrFcn,
-             saveNumInSystem=True, showOutput=False)
-avg = meanTPS(output['numInSystemT'], output['numInSystemN'])
-sd = sdTPS(output['numInSystemT'], output['numInSystemN'])
-
-fig, ax = plt.subplots()
-ax.step(output['numInSystemT'], output['numInSystemN'], where='post')
-ax.axhline(avg, lw=2, color='red')
-for level in (avg - sd, avg + sd):
-    ax.axhline(level, lw=2, ls=':', color='red')
-ax.set(title='M/M/1 Queue', xlabel='time', ylabel='number in system')
-ax.spines[['top', 'right']].set_visible(False)
-plt.show()
+for num in (100, 1000, 10000, 100000):
+    output = ssq(maxArrivals=num, seed=8675309, 
+                 saveSojournTimes=True, showOutput=False, showProgress=False)
+    times = output['sojournTimes']
+    avg = sum(times)/len(times)
+    print(f"For {num} arrivals, average sojourn is {avg:.3f} (expected: 9)")
 ```
 
 ## Installation
@@ -54,49 +46,127 @@ Install the current version of `pysimed` from PyPI using
 
 Note that `pysimed` uses NumPy's implementation of the Mersenne Twister
 (MT19937), with streams 2^128 draws apart, to provide independent streams
-of uniform(0,1) random numbers (numbered 0 to 127, where simEd's are
-numbered from 1). It also depends on SciPy, for the quantile functions
-used in inversion; on Matplotlib, for plots and animations; and on tqdm,
+of uniform(0,1) random numbers (numbered 0 to 127, whereas simEd's are
+numbered from 1). It also depends on SciPy for the quantile functions
+used in inversion; on Matplotlib for plots and animations; and on tqdm
 for progress bars. If any of these is not already installed, the previous
 step will install it automatically.
 
 ## More examples
 
+The following example demonstrates custom service functions that depend on
+simulation state, passed to `msq` simulating a single-queue multiple-server
+system.  (By default, the arrival and service processes for both `ssq` and
+`msq` use different streams of random numbers, based on the implementation of
+the `vexp` variate generator.  In this way, the system sees exactly the same
+sequence of arrivals even in the presence of different service models.)
+
 ```python
-from pysimed import ibinom, inorm, lehmer, vunif
+from pysimed import msq, vexp
+import numpy as np
+import matplotlib.pyplot as plt
 
-lehmer(a=13, m=31, seed=1, plotDelay=-1)     # step with the keyboard
+def myService(time) -> float:
+    if time < 500:
+        return vexp(1, rate=0.5, stream=1)
+    else:
+        return vexp(1, rate=2.0, stream=1)
 
-vals = inorm([0.1, 0.5, 0.9], mean=10, sd=2)  # inversion for the normal
-vals.ax_ecdf.plot([10, 10], [0.4, 0.6])       # draw on the plots afterward
+output = msq(maxTime=1000, seed=8675309, serviceFcn=myService,
+             saveAllStats=True, showOutput=False, showProgress=False)
+starts = output['startTimes']
+services = output['serviceTimes']
 
-ibinom(vunif(10), size=7, prob=0.4)           # ... and for the binomial
+# use np.array to get R-like vector abilities
+before = np.array(services)[np.array(starts) < 500]
+after  = np.array(services)[np.array(starts) >= 500]
+print(f"mean before: {np.mean(before):.3f}  mean after: {np.mean(after):.3f}")
+
+# plot the service times based on start time
+colors = ['blue' if s < 500 else 'red' for s in starts]
+plt.scatter(starts, services, c=colors, s=2)
+plt.xlabel("simulation time"); plt.ylabel("service time")
+plt.show()
+
 ```
 
-In an interactive plot press `h` for the keys: arrows or ENTER to step,
-`j` to jump, `e` for the end, `q` to quit. The terminal works too: type
-`b`, `j 12`, `e`, `q`, ... and press ENTER (ENTER alone steps forward).
+<p align="center">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/msq_times.png"
+       width="500" alt="Plot of service time vs. simulation time for msq">
+</p>
 
-Non-homogeneous Poisson processes are generated by inversion of the
-cumulative intensity function, with the inversion visualized:
+Variate inversion can be visualized for several different continuous and
+discrete distributions, using static or animated graphics or by stepping
+through interactively.
+
+```python
+from pysimed import ibinom, inorm, set_seed, vunif
+import matplotlib.pyplot as plt
+
+# inversion for the normal
+plt.ion()  # matplotlib interactive mode, for drawing on top
+vals = inorm([0.1, 0.5, 0.9], mean=10, sd=2)
+vals.ax_ecdf.plot([10, 10], [0.2, 0.8], c="green", zorder=10)  # draw on top
+
+# and for the binomial, animated
+set_seed(12345)
+ibinom(vunif(10), size=7, prob=0.4, plotDelay=0.1)
+
+# ...or interactively
+set_seed(12345)
+ibinom(vunif(10), size=7, prob=0.4, plotDelay=-1)
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inorm.png"
+       width="360" alt="Visualization of normal variate generation">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/ibinom.png"
+       width="360" alt="Visualization of binomial variate generation">
+</p>
+
+The plots (`vals.ax_cdf`, `vals.ax_pdf`, `vals.ax_ecdf`) are ordinary
+Matplotlib axes in data units, so you can draw on them afterward. Two
+things to know:
+
+- Give what you draw a high `zorder`, such as `zorder=10`. pysimed's own
+  lines and points are drawn at zorders below 10. Otherwise, your drawing
+  may be hidden beneath the existing plot drawings.
+- In the python interpreter, Matplotlib's interactive mode is off, so the
+  window is not automatically redrawn when you draw on it.  Either turn on
+  interactive mode first using `plt.ion()` (as in the example above), or
+  call `plt.show()` (blocking) or `plt.pause(0.5)` (non-blocking) after drawing.
+
+Non-homogeneous Poisson processes are generated by inverting a unit stationary
+Poisson process across the NHPP's cumulative intensity function.  An example
+of the inversion visualized:
 
 ```python
 from pysimed import iNHPP
 
-times = iNHPP(seed=8675309)            # the default trapezoidal intensity
-day = {'x': [8, 10, 12, 14, 16, 18, 20, 22],      # times and rates of a
-       'y': [1,  4,  2,  0,  0,  6,  3,  1]}      # piecewise-linear intensity
-iNHPP(day, numRealizations=3, plotDelay=-1)       # step through, 3 realizations
+# visualize using the default trapezoidal intensity
+times = iNHPP(seed=8675309)
+
+# visualize using a custom piecewise-linear intensity with "lunch break"
+day = {'x': [8, 10, 12, 14, 16, 18, 20, 22],
+       'y': [1,  4,  2,  0,  0,  6,  3,  1]}
+iNHPP(day, numRealizations=3, plotDelay=-1) # interactive, 3 realizations
 ```
 
-Monte Carlo simulations and sampling use the same streams:
+<p align="center">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inhpp_default.png"
+       width="360" alt="Visualization of default NHPP generation">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inhpp_custom.png"
+       width="360" alt="Visualization of custom NHPP generation">
+</p>
+
+Two simple Monte Carlo simulation models are provided:
 
 ```python
-from pysimed import craps, galileo, sample
+from pysimed import craps, galileo
 
-craps(10000, seed=8675309)             # estimate of P(win) = 244/495
-galileo(10000)                         # P(sum = 3, ..., 18); first two are nan
-sample(5, stream=1)                    # a permutation of 1, ..., 5
+craps(10000, seed=8675309)  # estimate of P(win) = 244/495 ~= 0.493
+
+galileo(10000)              # P(sum = 3, ..., 18); first two are nan
 ```
 
 Two data sets come with the package, loaded on first use:
@@ -112,5 +182,5 @@ See [`DEVIATIONS.md`](https://github.com/blawson-ur/pysimed/blob/main/DEVIATIONS
 for where the port intentionally differs from R.
 
 Every function's help (`help(inorm)`) has an `Examples:` section written as
-doctests; `pytest` runs them (with the plots drawn headlessly), so they stay
-correct. Examples that wait for the keyboard are marked `# doctest: +SKIP`.
+doctests; `pytest` runs them (with the plots drawn headlessly).
+Examples that wait for the keyboard are marked `# doctest: +SKIP`.

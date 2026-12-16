@@ -254,7 +254,7 @@ def iexp(u:               float | Sequence[float] | None | Any = DRAW,
         >>> x = ks.statistic_location + np.arange(-0.2, 0.205, 0.05)
         >>> y = expon(scale=1 / 2).cdf(x)
         >>> _ = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
-        ...                         linewidth=2, clip_on=False)
+        ...                         linewidth=2, clip_on=False, zorder=10)
     '''
     u = check_u(resolve_u(u))
     rate = validate(rate, 'rate', type_=float, min_exclusive=0)
@@ -377,7 +377,7 @@ def igamma(u:               float | Sequence[float] | None | Any = DRAW,
         >>> x = ks.statistic_location + np.arange(-0.2, 0.205, 0.05)
         >>> y = gamma(3, scale=1 / 2).cdf(x)
         >>> _ = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
-        ...                         linewidth=2, clip_on=False)
+        ...                         linewidth=2, clip_on=False, zorder=10)
     '''
     u = check_u(resolve_u(u))
     need('igamma', shape=shape)
@@ -549,7 +549,7 @@ def inorm(u:               float | Sequence[float] | None | Any = DRAW,
         >>> x = ks.statistic_location + np.arange(-0.5, 0.51, 0.1)
         >>> y = norm(10, 2).cdf(x)
         >>> _ = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
-        ...                         linewidth=2, clip_on=False)
+        ...                         linewidth=2, clip_on=False, zorder=10)
     '''
     u = check_u(resolve_u(u))
     mean = validate(mean, 'mean', type_=float)
@@ -667,7 +667,7 @@ def iunif(u:               float | Sequence[float] | None | Any = DRAW,
         >>> x = ks.statistic_location + np.arange(-1.0, 1.01, 0.1)
         >>> y = uniform(0, 10).cdf(x)
         >>> _ = vals.ax_ecdf.vlines(x, y, y + D, color='darkgreen',
-        ...                         linewidth=2, clip_on=False)
+        ...                         linewidth=2, clip_on=False, zorder=10)
     '''
     u = check_u(resolve_u(u))
     min = validate(min, 'min', type_=float)
