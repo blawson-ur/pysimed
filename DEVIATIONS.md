@@ -181,6 +181,10 @@ Where the Python port differs from the R code, and why.
   `conf_int` (a tuple), where R has `estimate`, `standard.error` and
   `conf.int`. The checks and their messages are R's; a bad `q` or `d` raises
   the same kind of error as the other functions (`TypeError`/`ValueError`).
+- `conf_level` is an addition (R 2.1.0's `oBatch` has no such argument), named
+  in the WSC 2026 paper as the alternative to `alpha` (1 - `alpha`). Like
+  `alpha`, it is not used yet: the critical value is fixed for OB-I, and a
+  value other than `None` is ignored, with a warning.
 
 ## ssqvis
 - The simulation is R's event loop, written as a generator that yields the

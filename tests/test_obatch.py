@@ -99,6 +99,13 @@ def test_alpha_is_ignored_with_a_warning() -> None:
     assert out == oBatch(Y)
 
 
+def test_conf_level_is_ignored_with_a_warning() -> None:
+    ''' As for alpha (conf_level is not in R's oBatch)'''
+    with pytest.warns(UserWarning, match="'conf_level' value is being ignored"):
+        out = oBatch(Y, conf_level=0.95)
+    assert out == oBatch(Y)
+
+
 @pytest.mark.parametrize('d', [0, -1, 1.5, 'a'])
 def test_bad_offset(d: Any) -> None:
     ''' d must be a positive integer'''

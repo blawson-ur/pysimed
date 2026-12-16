@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pysimed"
-version = "0.1.1"
+version = "0.1.2"
 description = "Discrete-event simulation tools with animated visualizations"
 readme = "README.md"
 requires-python = ">=3.11"

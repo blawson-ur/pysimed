@@ -13,7 +13,8 @@ def oBatch(y:          Sequence[float] | None = None,
            theta:      Callable | str = np.mean,
            alpha:      float | None = None,
            q:          float | None = None,  # used if CIs on quantiles
-           d:          int = 1
+           d:          int = 1,
+           conf_level: float | None = None,  # optional instead of alpha
          ) -> dict[str, Any]:
     ''' implements Su,Pasupathy,Yeh,Glynn (2024) approach for general purpose
         confidence intervals for statistical functionals constructed using data
@@ -23,11 +24,11 @@ def oBatch(y:          Sequence[float] | None = None,
             generated (e.g., wait times from ssq or msq)
         theta: the measure of performance: np.mean (default) or np.quantile.
             May be given as a function or as a string ("mean" or "quantile").
-            Currently handles np.mean and np.quantile only.
+            Currently accepts np.mean and np.quantile only.
         alpha: significance level for the confidence interval.  Default is
             None.  (Currently alpha is not used and the confidence interval
-            critical value is fixed consistent with OB-I (see Su et al. 2024);
-            a value other than None is ignored, with a warning.  However, the
+            critical value is fixed consistent with OB-I (see Su et al. 2024).
+            Any value other than None is ignored, with a warning; however, the
             parameter is being retained for a future software extension.)
         q:  the quantile to estimate, with 0 < q < 1.  Required when
             theta is np.quantile; ignored (with a warning) when theta is
@@ -36,6 +37,11 @@ def oBatch(y:          Sequence[float] | None = None,
             successive batches.  Default is 1.  Smaller values use more batches
             (and therefore take longer to compute); larger values use fewer,
             less overlapping batches.
+        conf_level: confidence level of the interval (equivalently,
+            1 - alpha); if both are given, alpha is used.  Default is None.
+            (Like alpha, conf_level is currently not used, and a value other
+            than None is ignored, with a warning.  See the note under alpha
+            above RE the fixed critical value.)
     Returns:
         a dict containing
             estimate:       the point estimate, computed from all of y
@@ -83,6 +89,9 @@ def oBatch(y:          Sequence[float] | None = None,
 
     if alpha is not None:
         warnings.warn("'alpha' value is being ignored, but the parameter is " +
+                      "retained for future function extensions")
+    if conf_level is not None:
+        warnings.warn("'conf_level' value is being ignored, but the parameter is " +
                       "retained for future function extensions")
 
     d = validate(d, 'd', type_=int, min_=1)

@@ -91,9 +91,74 @@ plt.show()
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/msq_times.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/msq_times.png"
        width="500" alt="Plot of service time vs. simulation time for msq">
 </p>
+
+The `oBatch` function implements the overlapping batches technique described
+by Su, Pasupathy, Yeh, and Glynn (2024), which allows for general-purpose
+confidence interval construction even in the presence of autocorrelated data.
+The following example provides an experiment similar to that presented in
+Figures 5 and 8 from Chiang et al. (2026).
+
+```python
+from pysimed import oBatch, set_seed, ssq
+import matplotlib.pyplot as plt
+from scipy import stats
+
+set_seed(8675309)
+obatch = {'estimate':[], 'lower':[], 'upper':[]}
+ttest  = {'estimate':[], 'lower':[], 'upper':[]}
+n_vals = list(range(100, 100000, 5000))
+
+for n in n_vals:
+    output = ssq(maxArrivals=n, saveSojournTimes=True,
+                 showOutput=False, showProgress=True)
+    sojourns = output["sojournTimes"]
+
+    # use oBatch to compute confidence interval
+    ci = oBatch(sojourns, d=50)
+    obatch['estimate'].append(ci['estimate'])
+    obatch['lower'].append(ci['conf_int'][0])
+    obatch['upper'].append(ci['conf_int'][1])
+
+    # use approach similar to R's t.test (which assumes iid)
+    est = sum(sojourns) / len(sojourns)  # mean
+    lo, hi = stats.t.interval(0.95, df=len(sojourns) - 1, loc=est,
+                              scale=stats.sem(sojourns))
+    ttest['estimate'].append(est)
+    ttest['lower'].append(lo)
+    ttest['upper'].append(hi)
+
+# plot the results -- t-test on the left, oBatch on the right
+fig, (left, right) = plt.subplots(1, 2, sharey=True, figsize=(10, 4))
+
+left.vlines(n_vals, ttest['lower'], ttest['upper'], color="blue", linewidth=1)
+left.scatter(n_vals, ttest['estimate'], color="red", s=3)
+left.set_title("t-test")
+
+right.vlines(n_vals, obatch['lower'], obatch['upper'], color="blue", linewidth=1)
+right.scatter(n_vals, obatch['estimate'], color="red", s=3)
+right.set_title("oBatch")
+
+for ax in (left, right):
+    ax.axhline(y=9.0, color="black", linewidth=1)   # expected value
+    ax.set_xlabel("data size (n)")
+
+left.set_ylabel("mean sojourn time")
+plt.show()
+```
+
+None of the 20 t-test intervals contains the expected mean sojourn time of 9,
+failing in the presence of autocorrelated data (sojourn times).
+oBatch is able to handle the autocorrelated data, in general improving as n
+(data size) gets larger.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/ssq_ttest_obatch.png"
+       width="700" alt="Confidence intervals via t-test and oBatch for mean sojourn time from ssq">
+</p>
+
 
 Variate inversion can be visualized for several different continuous and
 discrete distributions, using static or animated graphics or by stepping
@@ -118,9 +183,9 @@ ibinom(vunif(10), size=7, prob=0.4, plotDelay=-1)
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inorm.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inorm.png"
        width="360" alt="Visualization of normal variate generation">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/ibinom.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/ibinom.png"
        width="360" alt="Visualization of binomial variate generation">
 </p>
 
@@ -153,9 +218,9 @@ iNHPP(day, numRealizations=3, plotDelay=-1) # interactive, 3 realizations
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inhpp_default.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inhpp_default.png"
        width="360" alt="Visualization of default NHPP generation">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.1/docs/images/inhpp_custom.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inhpp_custom.png"
        width="360" alt="Visualization of custom NHPP generation">
 </p>
 
