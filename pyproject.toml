@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pysimed"
-version = "0.1.2"
+version = "0.1.3"
 description = "Discrete-event simulation tools with animated visualizations"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Barry Lawson"}, {name = "Larry Leemis"},
-           {name = "Raghu Pasupathy"}]
+           {name = "Raghu Pasupathy"}, {name = "Darien Chiang"}]
 maintainers = [{name = "Barry Lawson", email = "blawson@richmond.edu"}]
 keywords = ["simulation", "discrete-event", "queueing", "random variates",
             "Poisson process", "education", "visualization"]

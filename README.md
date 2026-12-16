@@ -91,7 +91,7 @@ plt.show()
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/msq_times.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/msq_times.png"
        width="500" alt="Plot of service time vs. simulation time for msq">
 </p>
 
@@ -155,7 +155,7 @@ oBatch is able to handle the autocorrelated data, in general improving as n
 (data size) gets larger.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/ssq_ttest_obatch.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/ssq_ttest_obatch.png"
        width="700" alt="Confidence intervals via t-test and oBatch for mean sojourn time from ssq">
 </p>
 
@@ -183,9 +183,9 @@ ibinom(vunif(10), size=7, prob=0.4, plotDelay=-1)
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inorm.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/inorm.png"
        width="360" alt="Visualization of normal variate generation">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/ibinom.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/ibinom.png"
        width="360" alt="Visualization of binomial variate generation">
 </p>
 
@@ -218,9 +218,9 @@ iNHPP(day, numRealizations=3, plotDelay=-1) # interactive, 3 realizations
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inhpp_default.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/inhpp_default.png"
        width="360" alt="Visualization of default NHPP generation">
-  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.2/docs/images/inhpp_custom.png"
+  <img src="https://raw.githubusercontent.com/blawson-ur/pysimed/v0.1.3/docs/images/inhpp_custom.png"
        width="360" alt="Visualization of custom NHPP generation">
 </p>
 
@@ -249,3 +249,28 @@ for where the port intentionally differs from R.
 Every function's help (`help(inorm)`) has an `Examples:` section written as
 doctests; `pytest` runs them (with the plots drawn headlessly).
 Examples that wait for the keyboard are marked `# doctest: +SKIP`.
+
+## References
+
+Chiang, D., B. Lawson, L. Leemis, and R. Pasupathy (2026). pysimed: A Python
+Package for Simulation Education with General-Purpose Confidence Interval
+Construction Using oBatch. In *2026 Winter Simulation Conference (WSC)*, Glasgow,
+Scotland.
+
+Kudlay, V., B. Lawson, and L. Leemis (2020). Animation for Simulation
+Education in R. In *2020 Winter Simulation Conference (WSC)*, Orlando, FL, pp.
+3260-3271. https://doi.org/10.1109/WSC48552.2020.9384010.
+
+Lawson, B., and L. Leemis (2017). An R Package for Simulation Education. In
+*2017 Winter Simulation Conference (WSC)*, Las Vegas, NV, pp. 4175-4186.
+https://doi.org/10.1109/WSC.2017.8248124.
+
+Lawson, B., and L. Leemis (2021). Structuring a Simulation Course Around the
+simEd Package for R. In *2021 Winter Simulation Conference (WSC)*, Phoenix, AZ,
+pp. 1-12. https://doi.org/10.1109/WSC52266.2021.9715299.
+
+Su, Z., R. Pasupathy, Y. Yeh, and P. W. Glynn (2024). Overlapping Batch
+Confidence Intervals on Statistical Functionals Constructed from Time Series:
+Application to Quantiles, Optimization, and Estimation. *ACM Transactions on
+Modeling and Computer Simulation* 34(2):1-43.
+https://dl.acm.org/doi/10.1145/3649437
